@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paquetero"
+version = "0.1.0"
+description = "Graphical RPM package manager for Fedora built with PySide6 and dnf5daemon-server"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+authors = [
+    { name = "Paquetero Contributors" },
+]
+dependencies = [
+    "PySide6>=6.6",
+    "dbus-fast>=5.0",
+]
+
+[project.scripts]
+paquetero = "paquetero.app:main"
+
+[project.urls]
+Homepage = "https://github.com/icapoc/Paquetero"
+Repository = "https://github.com/icapoc/Paquetero"
+Issues = "https://github.com/icapoc/Paquetero/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3daee9"/>
+      <stop offset="100%" stop-color="#1d6fa5"/>
+    </linearGradient>
+    <linearGradient id="boxTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eff6fb"/>
+      <stop offset="100%" stop-color="#cfe6f5"/>
+    </linearGradient>
+    <linearGradient id="boxLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9ad0f0"/>
+      <stop offset="100%" stop-color="#60b5e5"/>
+    </linearGradient>
+    <linearGradient id="boxRight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#48a7dc"/>
+      <stop offset="100%" stop-color="#2279b0"/>
+    </linearGradient>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2ecc71"/>
+      <stop offset="100%" stop-color="#1e9e53"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Breeze rounded square base -->
+  <rect x="8" y="8" width="112" height="112" rx="24" ry="24" fill="url(#bgGrad)"/>
+  <rect x="9.5" y="9.5" width="109" height="109" rx="22.5" ry="22.5" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
+
+  <!-- Soft drop shadow under package cube -->
+  <ellipse cx="64" cy="103" rx="34" ry="7" fill="#0d2c44" fill-opacity="0.28"/>
+
+  <!-- Isometric RPM package cube -->
+  <!-- Top face -->
+  <polygon points="64,25 100,43 64,61 28,43" fill="url(#boxTop)"/>
+  <!-- Left face -->
+  <polygon points="28,43 64,61 64,100 28,82" fill="url(#boxLeft)"/>
+  <!-- Right face -->
+  <polygon points="100,43 64,61 64,100 100,82" fill="url(#boxRight)"/>
+
+  <!-- Tape / seal ribbon across top & front -->
+  <polygon points="56,29 72,37 56,45 40,37" fill="#2b8ac6" fill-opacity="0.28"/>
+  <polygon points="44,35 84,51 74,56 34,40" fill="#1b6da3" fill-opacity="0.85"/>
+  <polygon points="74,56 84,51 84,72 74,77" fill="#134e78" fill-opacity="0.9"/>
+
+  <!-- Subtle crisp cube edges -->
+  <polyline points="28,43 64,61 100,43" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.5"/>
+  <line x1="64" y1="61" x2="64" y2="100" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5"/>
+
+  <!-- Action confirmation badge (Synaptic / Fedora check) -->
+  <circle cx="94" cy="92" r="19" fill="#0d2c44" fill-opacity="0.22"/>
+  <circle cx="94" cy="90" r="18" fill="url(#badgeGrad)" stroke="#ffffff" stroke-width="2.5"/>
+  <polyline points="85,90 91.5,96.5 103.5,84" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

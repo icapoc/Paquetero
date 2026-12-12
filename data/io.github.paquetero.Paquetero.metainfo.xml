@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.paquetero.Paquetero</id>
+  <name>Paquetero</name>
+  <summary>Graphical RPM package manager for Fedora</summary>
+  <summary xml:lang="es">Gestor gráfico de paquetes RPM para Fedora</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.paquetero">
+    <name>Paquetero Contributors</name>
+  </developer>
+  <launchable type="desktop-id">io.github.paquetero.Paquetero.desktop</launchable>
+  <url type="homepage">https://github.com/icapoc/Paquetero</url>
+  <url type="bugtracker">https://github.com/icapoc/Paquetero/issues</url>
+  <description>
+    <p>
+      Paquetero is a native Qt 6 / PySide6 graphical RPM package manager for Fedora,
+      built directly on top of dnf5daemon-server over D-Bus with PolicyKit authorization.
+    </p>
+    <p xml:lang="es">
+      Paquetero es un gestor gráfico nativo en Qt 6 / PySide6 para Fedora, construido
+      directamente sobre dnf5daemon-server por D-Bus con autorización mediante PolicyKit.
+    </p>
+    <ul>
+      <li xml:lang="es">Cola de cambios tipo Synaptic con resolución previa y revisión de dependencias.</li>
+      <li xml:lang="es">Soporte multiarquitectura (x86_64, i686, noarch), grupos comps, repositorios y COPR.</li>
+      <li xml:lang="es">Avisos de seguridad (CVE/errata), historial con deshacer/rehacer, actualizaciones offline, autoremove y versionlock.</li>
+    </ul>
+  </description>
+  <provides>
+    <binary>paquetero</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-11">
+      <description>
+        <p>First installable release for Fedora 45 with GNOME/Adwaita and KDE/Breeze integration over dnf5daemon-server.</p>
+        <p xml:lang="es">Primera versión instalable para Fedora 45 con integración GNOME/Adwaita y KDE/Breeze sobre dnf5daemon-server.</p>
+      </description>
+    </release>
+  </releases>
+</component>
