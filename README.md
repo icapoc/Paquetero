@@ -2,6 +2,12 @@
 
 A modern graphical RPM package manager for **Fedora**, built with **Python 3**, **PySide6 (Qt Widgets)**, and **dnf5daemon-server** over D-Bus (`org.rpm.dnf.v0`). Designed with native **GNOME / Adwaita** and **KDE Plasma / Breeze** light/dark desktop integration on Wayland and X11.
 
+## Screenshots
+
+| Light Theme | Dark Theme |
+| :---: | :---: |
+| ![Paquetero Light Theme](docs/screenshots/phase5_final_light.png) | ![Paquetero Dark Theme](docs/screenshots/phase5_final_dark.png) |
+
 ## Features
 
 - **Clean layered architecture**: `ui` / `models` / `services` / `backend`, powered by a virtualized table (`QAbstractTableModel` + SQLite cache) benchmarked with 75,000+ packages.
