@@ -1,4 +1,4 @@
-# Paquetero
+# paquetero
 
 A modern graphical RPM package manager for **Fedora**, built with **Python 3**, **PySide6 (Qt Widgets)**, and **dnf5daemon-server** over D-Bus (`org.rpm.dnf.v0`). Designed with native **GNOME / Adwaita** and **KDE Plasma / Breeze** light/dark desktop integration on Wayland and X11.
 
@@ -57,13 +57,13 @@ Build a source & binary RPM locally:
 
 ```bash
 mkdir -p ~/rpmbuild/{SOURCES,SRPMS,RPMS}
-tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/Paquetero-0.1.0.tar.gz \
+tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/paquetero-0.1.0.tar.gz \
   --transform 's,^paquetero,Paquetero-0.1.0,' -C .. paquetero
 rpmbuild -ba paquetero.spec
 rpmlint ~/rpmbuild/RPMS/noarch/paquetero-0.1.0-*.noarch.rpm
 ```
 
-Install from Fedora COPR (once published from `https://github.com/icapoc/Paquetero`):
+Install from Fedora COPR (once published from `https://github.com/icapoc/paquetero`):
 
 ```bash
 sudo dnf copr enable icapoc/paquetero
