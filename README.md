@@ -58,7 +58,7 @@ Build a source & binary RPM locally:
 ```bash
 mkdir -p ~/rpmbuild/{SOURCES,SRPMS,RPMS}
 tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/paquetero-0.1.0.tar.gz \
-  --transform 's,^paquetero,Paquetero-0.1.0,' -C .. paquetero
+  --transform 's,^paquetero,paquetero-0.1.0,' -C .. paquetero
 rpmbuild -ba paquetero.spec
 rpmlint ~/rpmbuild/RPMS/noarch/paquetero-0.1.0-*.noarch.rpm
 ```

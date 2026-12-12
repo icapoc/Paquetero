@@ -69,7 +69,7 @@ class AboutDialog(QtWidgets.QDialog):
             QtWidgets.QLabel(_tr("English (i18n ready via Qt Linguist .ts/.qm)")),
         )
         link_lbl = QtWidgets.QLabel(
-            '<a href="https://github.com/icapoc/Paquetero">https://github.com/icapoc/Paquetero</a>'
+            '<a href="https://github.com/icapoc/paquetero">https://github.com/icapoc/paquetero</a>'
         )
         link_lbl.setOpenExternalLinks(True)
         form.addRow(_tr("Project:"), link_lbl)

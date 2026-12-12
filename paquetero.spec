@@ -6,8 +6,8 @@ Release:        1%{?dist}
 Summary:        Graphical RPM package manager for Fedora over dnf5daemon
 
 License:        GPL-3.0-or-later
-URL:            https://github.com/icapoc/Paquetero
-Source0:        %{url}/archive/v%{version}/Paquetero-%{version}.tar.gz
+URL:            https://github.com/icapoc/paquetero
+Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 
 BuildArch:      noarch
 
@@ -39,7 +39,7 @@ command console, automatic GNOME/KDE light and dark theme detection, and
 English/Spanish Qt translations.
 
 %prep
-%autosetup -n Paquetero-%{version}
+%autosetup
 
 %generate_buildrequires
 %pyproject_buildrequires

@@ -10,8 +10,8 @@
     <name>Paquetero Contributors</name>
   </developer>
   <launchable type="desktop-id">io.github.paquetero.Paquetero.desktop</launchable>
-  <url type="homepage">https://github.com/icapoc/Paquetero</url>
-  <url type="bugtracker">https://github.com/icapoc/Paquetero/issues</url>
+  <url type="homepage">https://github.com/icapoc/paquetero</url>
+  <url type="bugtracker">https://github.com/icapoc/paquetero/issues</url>
   <description>
     <p>
       Paquetero is a native Qt 6 / PySide6 graphical RPM package manager for Fedora,

@@ -21,9 +21,9 @@ dependencies = [
 paquetero = "paquetero.app:main"
 
 [project.urls]
-Homepage = "https://github.com/icapoc/Paquetero"
-Repository = "https://github.com/icapoc/Paquetero"
-Issues = "https://github.com/icapoc/Paquetero/issues"
+Homepage = "https://github.com/icapoc/paquetero"
+Repository = "https://github.com/icapoc/paquetero"
+Issues = "https://github.com/icapoc/paquetero/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
