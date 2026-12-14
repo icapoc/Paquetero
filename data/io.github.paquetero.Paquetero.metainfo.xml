@@ -30,6 +30,18 @@
   <provides>
     <binary>paquetero</binary>
   </provides>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Main window with light desktop theme</caption>
+      <caption xml:lang="es">Ventana principal con tema claro del sistema</caption>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/phase5_final_light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Main window with dark desktop theme</caption>
+      <caption xml:lang="es">Ventana principal con tema oscuro del sistema</caption>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/phase5_final_dark.png</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="0.1.0" date="2026-12-11">
