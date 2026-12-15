@@ -1,7 +1,7 @@
 %global app_id io.github.paquetero.Paquetero
 
 Name:           paquetero
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Graphical RPM package manager for Fedora over dnf5daemon
 
@@ -64,6 +64,10 @@ install -Dpm 0644 data/%{app_id}.metainfo.xml \
     %{buildroot}%{_datadir}/metainfo/%{app_id}.metainfo.xml
 install -Dpm 0644 data/icons/hicolor/scalable/apps/%{app_id}.svg \
     %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
+install -Dpm 0644 data/icons/hicolor/64x64/apps/%{app_id}.png \
+    %{buildroot}%{_datadir}/icons/hicolor/64x64/apps/%{app_id}.png
+install -Dpm 0644 data/icons/hicolor/128x128/apps/%{app_id}.png \
+    %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/%{app_id}.png
 
 install -d %{buildroot}%{_datadir}/paquetero/i18n
 install -pm 0644 i18n/*.ts %{buildroot}%{_datadir}/paquetero/i18n/
@@ -85,9 +89,14 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=%{buildroot}%{python3_sitelib} \
 %{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/metainfo/%{app_id}.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
+%{_datadir}/icons/hicolor/64x64/apps/%{app_id}.png
+%{_datadir}/icons/hicolor/128x128/apps/%{app_id}.png
 %{_datadir}/paquetero/
 
 %changelog
+* Mon Dec 14 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.1.1-1
+- Add 64x64 and 128x128 PNG icons and AppStream screenshots for GNOME Software
+
 * Fri Dec 11 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.1.0-1
 - Initial release 0.1.0 for Fedora 45 with dnf5daemon-server D-Bus backend
 - Virtualized package table (>75k entries), Synaptic queue, polkit transactions

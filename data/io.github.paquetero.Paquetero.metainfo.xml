@@ -44,6 +44,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.1" date="2026-12-14">
+      <description>
+        <p>Added 64x64 and 128x128 PNG application icons and AppStream screenshots for GNOME Software.</p>
+        <p xml:lang="es">Se agregaron íconos PNG de 64x64 y 128x128 y capturas AppStream para GNOME Software.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-11">
       <description>
         <p>First installable release for Fedora 45 with GNOME/Adwaita and KDE/Breeze integration over dnf5daemon-server.</p>
