@@ -8,6 +8,8 @@ from paquetero.models.change_queue import ChangeQueueModel
 from paquetero.models.entities import (
     CatalogEntry,
     FilterCriteria,
+    FlatpakRemoteInfo,
+    FlatpakScope,
     GpgKeyRequest,
     GroupInfo,
     OfflineStatus,
@@ -108,13 +110,18 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self._mode_label = mode_label
         self._entries: list[CatalogEntry] = []
+        self._flatpak_remotes: list[FlatpakRemoteInfo] = []
         self._active_search_req_id = 0
         self._restricted_keys: frozenset[tuple[str, str]] | None = None
 
+        self._source_filter = "all"
+        self._show_runtimes = False
         self._status_filter = "all"
         self._arch_filter = "all"
         self._repo_filter = ""
         self._group_filter = ""
+        self._flatpak_scope_preference = str(FlatpakScope.SYSTEM)
+        self._tx_service.default_flatpak_scope = self._flatpak_scope_preference
 
         self._nav_history: list[tuple[str, str]] = []
         self._nav_index = -1
@@ -123,7 +130,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._review_dialog: TransactionReviewDialog | None = None
         self._progress_dialog: TransactionProgressDialog | None = None
 
-        self.setWindowTitle(_tr("Paquetero — RPM Package Manager"))
+        self.setWindowTitle(_tr("Paquetero — RPM & Flatpak Package Manager"))
         self.resize(1340, 860)
         self.setAcceptDrops(True)
 
@@ -187,10 +194,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._install_rpm_action = QtGui.QAction(
             get_theme_icon(("application-x-rpm", "package-x-generic", "document-open")),
-            _tr("Install .rpm"),
+            _tr("Install file..."),
             self,
         )
-        self._install_rpm_action.setToolTip(_tr("Select a local .rpm package to install (Ctrl+O)"))
+        self._install_rpm_action.setToolTip(_tr("Select a local .rpm, .flatpak, or .flatpakref file to install (Ctrl+O)"))
         self._install_rpm_action.triggered.connect(self.prompt_local_rpm)
         toolbar.addAction(self._install_rpm_action)
 
@@ -410,6 +417,7 @@ class MainWindow(QtWidgets.QMainWindow):
             lambda cmd: self.log_console.append_log(_tr("Command copied to clipboard"), cmd)
         )
         self.package_table.mark_action_requested.connect(self.mark_entry_for)
+        self.package_table.mark_flatpak_action_requested.connect(self.mark_entry_for)
         self.package_table.unmark_requested.connect(self.unmark_entry)
         self.package_table.versionlock_toggle_requested.connect(self._on_versionlock_toggle)
         self.package_table.mark_reason_requested.connect(self._on_mark_reason)
@@ -425,6 +433,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self._service.loading_started.connect(self._on_loading_started)
         self._service.loading_progress.connect(self._on_loading_progress)
+        self._service.flatpak_remotes_ready.connect(self._on_flatpak_remotes_ready)
         self._service.catalog_ready.connect(self._on_catalog_ready)
         self._service.detail_ready.connect(self._on_detail_ready)
         self._service.search_ready.connect(self._on_search_ready)
@@ -448,7 +457,42 @@ class MainWindow(QtWidgets.QMainWindow):
 
     # --- Acciones Synaptic y .rpm local ---
 
-    def mark_entry_for(self, entry: CatalogEntry, action: PendingAction) -> None:
+    def mark_entry_for(
+        self,
+        entry: CatalogEntry,
+        action: PendingAction,
+        scope_override: str = "",
+    ) -> None:
+        if entry.is_flatpak:
+            scope = scope_override or entry.installation or self._flatpak_scope_preference
+            spec = entry.ref or entry.app_id or entry.name
+            self._queue.mark(
+                QueuedChange(
+                    action=action,
+                    name=entry.name,
+                    arch=entry.arch,
+                    spec=spec,
+                    summary=entry.summary,
+                    source="flatpak",
+                    app_id=entry.app_id,
+                    branch=entry.branch,
+                    remote=entry.repo_id or entry.from_repo_id,
+                    installation=scope,
+                    entry_key=entry.key[0],
+                    install_size=entry.install_size,
+                    download_size=entry.download_size,
+                )
+            )
+            cmd = CommandPreviewService.transaction_command(
+                self._queue.all_changes(),
+                default_scope=self._flatpak_scope_preference,
+            )
+            self.log_console.append_log(
+                _tr("Marked Flatpak '{}' ({}) for {}").format(entry.app_id or entry.name, scope, action.value),
+                cmd,
+            )
+            return
+
         spec = f"{entry.name}.{entry.arch}" if entry.arch else entry.name
         self._queue.mark(
             QueuedChange(
@@ -459,7 +503,10 @@ class MainWindow(QtWidgets.QMainWindow):
                 summary=entry.summary,
             )
         )
-        cmd = CommandPreviewService.transaction_command(self._queue.all_changes())
+        cmd = CommandPreviewService.transaction_command(
+            self._queue.all_changes(),
+            default_scope=self._flatpak_scope_preference,
+        )
         self.log_console.append_log(_tr("Marked '{}' for {}").format(spec, action.value), cmd)
 
     def unmark_entry(self, entry: CatalogEntry) -> None:
@@ -468,7 +515,10 @@ class MainWindow(QtWidgets.QMainWindow):
     def mark_all_upgrades(self) -> None:
         added = self._queue.mark_all_upgradable(self._entries)
         if added > 0:
-            cmd = CommandPreviewService.transaction_command(self._queue.all_changes())
+            cmd = CommandPreviewService.transaction_command(
+                self._queue.all_changes(),
+                default_scope=self._flatpak_scope_preference,
+            )
             self.log_console.append_log(
                 _tr("Marked {} upgradable packages.").format(added),
                 cmd,
@@ -479,11 +529,16 @@ class MainWindow(QtWidgets.QMainWindow):
     def prompt_local_rpm(self) -> None:
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
             self,
-            _tr("Select Local RPM Package"),
+            _tr("Select Local Package File"),
             "",
-            _tr("RPM packages (*.rpm)"),
+            _tr("Package files (*.rpm *.flatpak *.flatpakref);;RPM packages (*.rpm);;Flatpak files (*.flatpak *.flatpakref)"),
         )
-        if path:
+        if not path:
+            return
+        lower = path.lower()
+        if lower.endswith((".flatpak", ".flatpakref")):
+            self.queue_local_flatpak(path)
+        else:
             self.queue_local_rpm(path)
 
     def queue_local_rpm(self, path: str) -> None:
@@ -498,10 +553,42 @@ class MainWindow(QtWidgets.QMainWindow):
                     local_path=path,
                 )
             )
-            cmd = CommandPreviewService.transaction_command(self._queue.all_changes())
+            cmd = CommandPreviewService.transaction_command(
+                self._queue.all_changes(),
+                default_scope=self._flatpak_scope_preference,
+            )
             self.log_console.append_log(_tr("Queued local package: {}").format(path), cmd)
 
         self._tx_service.inspect_local_rpm(path, _on_inspected)
+
+    def queue_local_flatpak(self, path: str) -> None:
+        def _on_inspected(pkg: PackageSummary) -> None:
+            scope = self._flatpak_scope_preference
+            self._queue.mark(
+                QueuedChange(
+                    action=PendingAction.INSTALL_LOCAL_FLATPAK,
+                    name=pkg.name,
+                    arch=pkg.arch,
+                    spec=path,
+                    summary=pkg.summary,
+                    local_path=path,
+                    source="flatpak",
+                    app_id=pkg.app_id,
+                    branch=pkg.branch,
+                    remote=pkg.repo_id,
+                    installation=scope,
+                    entry_key=path,
+                    install_size=pkg.install_size,
+                    download_size=pkg.download_size,
+                )
+            )
+            cmd = CommandPreviewService.transaction_command(
+                self._queue.all_changes(),
+                default_scope=self._flatpak_scope_preference,
+            )
+            self.log_console.append_log(_tr("Queued local Flatpak: {}").format(path), cmd)
+
+        self._tx_service.inspect_local_flatpak(path, _on_inspected)
 
     def open_queue_dialog(self) -> None:
         dlg = QueueDialog(self._queue, self)
@@ -656,8 +743,8 @@ class MainWindow(QtWidgets.QMainWindow):
         dlg.group_filter_requested.connect(lambda gid: self.sidebar.select_facet("group", gid))
         dlg.exec()
 
-    def open_repos_dialog(self) -> None:
-        dlg = RepoManagerDialog(self._repo_service, self)
+    def open_repos_dialog(self, *, initial_tab: int = 0) -> None:
+        dlg = RepoManagerDialog(self._repo_service, self, initial_tab=initial_tab)
         dlg.repos_changed.connect(self.reload_catalog)
         dlg.exec()
 
@@ -694,9 +781,16 @@ class MainWindow(QtWidgets.QMainWindow):
         actions = [
             PaletteAction("apply_queue", _tr("Apply pending changes"), _tr("Queue"), "Ctrl+Enter", self.apply_queue),
             PaletteAction("upgrade_all", _tr("Mark all upgrades"), _tr("Queue"), "Ctrl+Shift+U", self.mark_all_upgrades),
-            PaletteAction("install_rpm", _tr("Install local .rpm file..."), _tr("Queue"), "Ctrl+O", self.prompt_local_rpm),
+            PaletteAction("install_rpm", _tr("Install local .rpm / .flatpak file..."), _tr("Queue"), "Ctrl+O", self.prompt_local_rpm),
             PaletteAction("comps_mgr", _tr("Manage groups and environments (comps)"), _tr("System"), "Ctrl+G", self.open_comps_dialog),
-            PaletteAction("repos_mgr", _tr("Manage repositories and COPR"), _tr("System"), "Ctrl+R", self.open_repos_dialog),
+            PaletteAction("repos_mgr", _tr("Manage repositories, COPR and Flatpak remotes"), _tr("System"), "Ctrl+R", self.open_repos_dialog),
+            PaletteAction(
+                "flatpak_remotes_mgr",
+                _tr("Manage Flatpak remotes (Flathub, user/system)"),
+                _tr("System"),
+                "",
+                lambda: self.open_repos_dialog(initial_tab=2),
+            ),
             PaletteAction("errata_mgr", _tr("View security advisories & errata (CVE)"), _tr("System"), "Ctrl+E", self.open_advisories_dialog),
             PaletteAction("history_mgr", _tr("Transaction history (undo/redo)"), _tr("System"), "Ctrl+H", self.open_history_dialog),
             PaletteAction("offline_mgr", _tr("Manage offline updates"), _tr("System"), "", self.open_offline_dialog),
@@ -734,6 +828,30 @@ class MainWindow(QtWidgets.QMainWindow):
                 _tr("Filters"),
                 "",
                 lambda: self.sidebar.select_facet("status", "upgradable"),
+            ),
+            PaletteAction(
+                "filter_rpm",
+                _tr("Filter source: RPM packages only"),
+                _tr("Filters"),
+                "",
+                lambda: self.sidebar.select_facet("source", "rpm"),
+            ),
+            PaletteAction(
+                "filter_flatpak",
+                _tr("Filter source: Flatpak apps only"),
+                _tr("Filters"),
+                "",
+                lambda: self.sidebar.select_facet("source", "flatpak"),
+            ),
+            PaletteAction(
+                "toggle_flatpak_runtimes",
+                _tr("Toggle Flatpak runtimes visibility"),
+                _tr("Filters"),
+                "",
+                lambda: self.sidebar.select_facet(
+                    "show_runtimes",
+                    "false" if self.sidebar.show_runtimes else "true",
+                ),
             ),
             PaletteAction(
                 "filter_installed",
@@ -800,6 +918,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def _on_loading_progress(self, count: int) -> None:
         self._status_label.setText(_tr("Reading packages: {}...").format(f"{count:,}"))
 
+    def _on_flatpak_remotes_ready(self, remotes: list[FlatpakRemoteInfo]) -> None:
+        self._flatpak_remotes = list(remotes)
+
     def _on_catalog_ready(
         self,
         entries: list[CatalogEntry],
@@ -810,7 +931,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._entries = entries
         group_members = {g.groupid: g.packages for g in groups if g.packages}
         self._model.set_entries(entries, group_members=group_members)
-        self.sidebar.set_data(entries, repos, groups)
+        self.sidebar.set_data(entries, repos, groups, flatpak_remotes=self._flatpak_remotes)
         self._update_status_summary()
 
         if self._model.visible_count > 0 and self.package_table.currentIndex().row() < 0:
@@ -827,6 +948,8 @@ class MainWindow(QtWidgets.QMainWindow):
         repo_id: str,
         group_id: str,
     ) -> None:
+        self._source_filter = self.sidebar.source_filter
+        self._show_runtimes = self.sidebar.show_runtimes
         self._status_filter = status
         self._arch_filter = arch
         self._repo_filter = repo_id
@@ -837,6 +960,7 @@ class MainWindow(QtWidgets.QMainWindow):
             arch=arch,
             repo_id=repo_id,
             group_id=group_id,
+            source=self._source_filter,
         )
         self.log_console.append_log(_tr("Filter updated"), cmd)
 
@@ -885,6 +1009,8 @@ class MainWindow(QtWidgets.QMainWindow):
             text=self._search_edit.text().strip(),
             search_mode=mode,
             restricted_keys=self._restricted_keys,
+            source=self._source_filter,
+            show_runtimes=self._show_runtimes,
         )
         self._model.set_filter(criteria)
         self._update_status_summary()
@@ -927,7 +1053,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._nav_index = len(self._nav_history) - 1
         self._update_nav_buttons()
         self.detail_panel.show_loading(entry)
-        self._service.load_package_detail(entry.name, entry.arch)
+        self._service.load_package_detail(entry.name, entry.arch, entry=entry)
 
     def _on_detail_ready(
         self,
@@ -957,6 +1083,13 @@ class MainWindow(QtWidgets.QMainWindow):
     def _navigate_to_package(self, name: str, arch: str | None) -> None:
         if self.package_table.select_package_key(name, arch):
             return
+        if not self._show_runtimes and any(
+            e.is_flatpak and e.is_runtime and (e.key[0] == name or e.app_id == name or e.name == name)
+            for e in self._entries
+        ):
+            self.sidebar.select_facet("show_runtimes", "true")
+            if self.package_table.select_package_key(name, arch):
+                return
         self._reset_all_filters()
         if not self.package_table.select_package_key(name, arch):
             self._status_label.setText(_tr("Package '{}' is not present in catalog").format(name))
@@ -998,7 +1131,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def dragEnterEvent(self, event: QtGui.QDragEnterEvent) -> None:
         if event.mimeData().hasUrls():
             for url in event.mimeData().urls():
-                if url.isLocalFile() and url.toLocalFile().endswith(".rpm"):
+                if url.isLocalFile() and url.toLocalFile().lower().endswith((".rpm", ".flatpak", ".flatpakref")):
                     event.acceptProposedAction()
                     return
         super().dragEnterEvent(event)
@@ -1007,9 +1140,15 @@ class MainWindow(QtWidgets.QMainWindow):
         if event.mimeData().hasUrls():
             queued = False
             for url in event.mimeData().urls():
-                if url.isLocalFile() and url.toLocalFile().endswith(".rpm"):
-                    self.queue_local_rpm(url.toLocalFile())
-                    queued = True
+                if url.isLocalFile():
+                    local_path = url.toLocalFile()
+                    lower = local_path.lower()
+                    if lower.endswith(".rpm"):
+                        self.queue_local_rpm(local_path)
+                        queued = True
+                    elif lower.endswith((".flatpak", ".flatpakref")):
+                        self.queue_local_flatpak(local_path)
+                        queued = True
             if queued:
                 event.acceptProposedAction()
                 return
@@ -1056,10 +1195,30 @@ class MainWindow(QtWidgets.QMainWindow):
                 target.setValue("appearance/theme", normalized)
                 target.sync()
 
+    @property
+    def flatpak_scope_preference(self) -> str:
+        return self._flatpak_scope_preference
+
+    def set_flatpak_scope_preference(self, scope: str, *, save: bool = True) -> None:
+        """Define el ámbito Flatpak por defecto ('system' o 'user')."""
+        normalized = str(FlatpakScope.USER) if scope == FlatpakScope.USER else str(FlatpakScope.SYSTEM)
+        self._flatpak_scope_preference = normalized
+        self._tx_service.default_flatpak_scope = normalized
+        if save:
+            target = self._resolve_settings()
+            if target is not None:
+                target.setValue("flatpak/default_scope", normalized)
+                target.sync()
+
     def open_preferences_dialog(self) -> None:
-        dlg = PreferencesDialog(current_theme=self._theme_preference, parent=self)
+        dlg = PreferencesDialog(
+            current_theme=self._theme_preference,
+            current_flatpak_scope=self._flatpak_scope_preference,
+            parent=self,
+        )
         if dlg.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.set_theme_preference(dlg.selected_theme, save=True)
+            self.set_flatpak_scope_preference(dlg.selected_flatpak_scope, save=True)
 
     def open_about_dialog(self) -> None:
         dlg = AboutDialog(self)
@@ -1090,6 +1249,7 @@ class MainWindow(QtWidgets.QMainWindow):
         target.setValue("splitters/right_v", self._right_v_splitter.saveState())
         target.setValue("console/visible", self.log_console.isVisible())
         target.setValue("appearance/theme", self._theme_preference)
+        target.setValue("flatpak/default_scope", self._flatpak_scope_preference)
 
         header = self.package_table.horizontalHeader()
         target.setValue("table/header_state", header.saveState())
@@ -1118,6 +1278,8 @@ class MainWindow(QtWidgets.QMainWindow):
             saved_theme = str(source.value("appearance/theme", "system") or "system")
             if saved_theme in VALID_THEMES:
                 self.set_theme_preference(saved_theme, save=False)
+        saved_fp_scope = str(source.value("flatpak/default_scope", "system") or "system")
+        self.set_flatpak_scope_preference(saved_fp_scope, save=False)
         for key, splitter in (
             ("splitters/outer_v", self._outer_v_splitter),
             ("splitters/main_h", self._main_h_splitter),
@@ -1147,7 +1309,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 except (TypeError, ValueError):
                     continue
             for col in range(self._model.columnCount()):
-                if col == 1:  # La columna Paquete (ColumnId.NAME) siempre visible
+                if col == int(ColumnId.NAME):  # La columna Paquete siempre visible
                     self.package_table.setColumnHidden(col, False)
                 else:
                     self.package_table.setColumnHidden(col, col in hidden_set)

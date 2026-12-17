@@ -21,13 +21,14 @@ class ColumnId(IntEnum):
 
     STATUS = 0
     NAME = 1
-    INSTALLED_VERSION = 2
-    AVAILABLE_VERSION = 3
-    ARCH = 4
-    REPO = 5
-    SIZE = 6
-    REASON = 7
-    SUMMARY = 8
+    SOURCE = 2
+    INSTALLED_VERSION = 3
+    AVAILABLE_VERSION = 4
+    ARCH = 5
+    REPO = 6
+    SIZE = 7
+    REASON = 8
+    SUMMARY = 9
 
 
 def format_size(num_bytes: int) -> str:
@@ -187,8 +188,14 @@ class PackageTableModel(QtCore.QAbstractTableModel):
                 except ValueError:
                     pass
         for row, entry_idx in enumerate(self._visible_indices):
-            if self._entries[entry_idx].name == target_name:
-                return row
+            entry = self._entries[entry_idx]
+            if (
+                entry.key[0] == target_name
+                or entry.name == target_name
+                or (entry.app_id and entry.app_id == target_name)
+            ):
+                if not arch or entry.arch == arch:
+                    return row
         return -1
 
     def rowCount(self, parent: QtCore.QModelIndex = QtCore.QModelIndex()) -> int:
@@ -212,6 +219,7 @@ class PackageTableModel(QtCore.QAbstractTableModel):
         headers = {
             ColumnId.STATUS: _tr("Status"),
             ColumnId.NAME: _tr("Package"),
+            ColumnId.SOURCE: _tr("Source"),
             ColumnId.INSTALLED_VERSION: _tr("Installed"),
             ColumnId.AVAILABLE_VERSION: _tr("Available"),
             ColumnId.ARCH: _tr("Arch"),
@@ -236,7 +244,7 @@ class PackageTableModel(QtCore.QAbstractTableModel):
 
         if role == QtCore.Qt.ItemDataRole.DisplayRole:
             if col == ColumnId.STATUS:
-                pending = self._queue.action_for(entry.name, entry.arch) if self._queue else None
+                pending = self._queue.action_for(*entry.key) if self._queue else None
                 if pending is not None:
                     badges = {
                         PendingAction.INSTALL: _tr("★ Install"),
@@ -245,13 +253,19 @@ class PackageTableModel(QtCore.QAbstractTableModel):
                         PendingAction.REINSTALL: _tr("↻ Reinstall"),
                         PendingAction.DOWNGRADE: _tr("↓ Downgrade"),
                         PendingAction.DISTRO_SYNC: _tr("⇄ Distro-sync"),
+                        PendingAction.INSTALL_LOCAL_FLATPAK: _tr("★ Install Flatpak"),
                     }
                     return badges.get(pending, translate_status(entry.status))
                 return translate_status(entry.status)
             if col == ColumnId.NAME:
-                if entry.name in self._locked_names:
+                if not entry.is_flatpak and entry.name in self._locked_names:
                     return f"🔒 {entry.name}"
                 return entry.name
+            if col == ColumnId.SOURCE:
+                if entry.is_flatpak:
+                    scope_label = _tr("user") if entry.installation == "user" else _tr("system")
+                    return _tr("Flatpak ({})").format(scope_label)
+                return "RPM"
             if col == ColumnId.INSTALLED_VERSION:
                 return entry.installed_evr or "—"
             if col == ColumnId.AVAILABLE_VERSION:
@@ -263,6 +277,8 @@ class PackageTableModel(QtCore.QAbstractTableModel):
             if col == ColumnId.SIZE:
                 return format_size(entry.display_size)
             if col == ColumnId.REASON:
+                if entry.is_flatpak:
+                    return _tr("Runtime") if entry.is_runtime else _tr("App")
                 return translate_reason(entry.reason)
             if col == ColumnId.SUMMARY:
                 return entry.summary
@@ -277,33 +293,40 @@ class PackageTableModel(QtCore.QAbstractTableModel):
             return int(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter)
 
         if role == QtCore.Qt.ItemDataRole.FontRole and col in (ColumnId.STATUS, ColumnId.NAME):
-            pending = self._queue.action_for(entry.name, entry.arch) if self._queue else None
+            pending = self._queue.action_for(*entry.key) if self._queue else None
             if pending is not None:
                 font = QtGui.QFont()
                 font.setBold(True)
                 return font
 
-        if role == QtCore.Qt.ItemDataRole.ForegroundRole and col == ColumnId.STATUS:
-            pending = self._queue.action_for(entry.name, entry.arch) if self._queue else None
-            if pending is not None:
-                pending_colors = {
-                    PendingAction.INSTALL: "#2980b9",
-                    PendingAction.UPGRADE: "#d35400",
-                    PendingAction.REMOVE: "#c0392b",
-                    PendingAction.REINSTALL: "#8e44ad",
-                    PendingAction.DOWNGRADE: "#8e44ad",
-                    PendingAction.DISTRO_SYNC: "#16a085",
-                }
-                return QtGui.QBrush(QtGui.QColor(pending_colors.get(pending, "#2980b9")))
-            if entry.status == PackageStatus.UPGRADABLE:
-                return QtGui.QBrush(QtGui.QColor("#e67e22"))
-            if entry.status == PackageStatus.INSTALLED:
-                return QtGui.QBrush(QtGui.QColor("#27ae60"))
+        if role == QtCore.Qt.ItemDataRole.ForegroundRole:
+            if col == ColumnId.SOURCE and entry.is_flatpak:
+                return QtGui.QBrush(QtGui.QColor("#16a085"))
+            if col == ColumnId.STATUS:
+                pending = self._queue.action_for(*entry.key) if self._queue else None
+                if pending is not None:
+                    pending_colors = {
+                        PendingAction.INSTALL: "#2980b9",
+                        PendingAction.UPGRADE: "#d35400",
+                        PendingAction.REMOVE: "#c0392b",
+                        PendingAction.REINSTALL: "#8e44ad",
+                        PendingAction.DOWNGRADE: "#8e44ad",
+                        PendingAction.DISTRO_SYNC: "#16a085",
+                        PendingAction.INSTALL_LOCAL_FLATPAK: "#16a085",
+                    }
+                    return QtGui.QBrush(QtGui.QColor(pending_colors.get(pending, "#2980b9")))
+                if entry.status == PackageStatus.UPGRADABLE:
+                    return QtGui.QBrush(QtGui.QColor("#e67e22"))
+                if entry.status == PackageStatus.INSTALLED:
+                    return QtGui.QBrush(QtGui.QColor("#27ae60"))
 
         if role == QtCore.Qt.ItemDataRole.ToolTipRole:
             if col == ColumnId.SUMMARY:
                 return entry.summary
             if col == ColumnId.NAME:
+                if entry.is_flatpak:
+                    scope = entry.installation or "system"
+                    return f"{entry.name} ({entry.app_id} · {entry.branch} · {scope})\n{entry.summary}"
                 tip = f"{entry.name} ({entry.arch})\n{entry.summary}"
                 if entry.name in self._locked_names:
                     tip = f"{tip}\n[{_tr('Locked by versionlock')}]"
@@ -363,13 +386,32 @@ class PackageTableModel(QtCore.QAbstractTableModel):
         status_filter = criteria.status
         arch_filter = criteria.arch
         repo_filter = criteria.repo_id
+        source_filter = criteria.source
+        show_runtimes = criteria.show_runtimes
         group_pkgs = self._group_members.get(criteria.group_id) if criteria.group_id else None
         restricted = criteria.restricted_keys
         needle = criteria.text.strip().lower() if criteria.search_mode == "name_summary" else ""
 
+        fp_scope_filter = ""
+        fp_remote_filter = ""
+        if repo_filter.startswith("flatpak:"):
+            parts = repo_filter.split(":", 2)
+            if len(parts) == 3:
+                fp_scope_filter, fp_remote_filter = parts[1], parts[2]
+            else:
+                fp_remote_filter = parts[1]
+
         entries = self._entries
         visible: list[int] = []
         for idx, entry in enumerate(entries):
+            if source_filter == "rpm" and entry.is_flatpak:
+                continue
+            if source_filter == "flatpak" and not entry.is_flatpak:
+                continue
+
+            if not show_runtimes and entry.is_flatpak and entry.is_runtime:
+                continue
+
             if status_filter == "installed" and entry.status not in (
                 PackageStatus.INSTALLED,
                 PackageStatus.UPGRADABLE,
@@ -385,17 +427,33 @@ class PackageTableModel(QtCore.QAbstractTableModel):
             if arch_filter != "all" and entry.arch != arch_filter:
                 continue
 
-            if repo_filter and entry.repo_id != repo_filter and entry.from_repo_id != repo_filter:
+            if repo_filter:
+                if repo_filter.startswith("flatpak:"):
+                    if not entry.is_flatpak:
+                        continue
+                    if fp_scope_filter and (entry.installation or "system") != fp_scope_filter:
+                        continue
+                    if fp_remote_filter and entry.repo_id != fp_remote_filter and entry.from_repo_id != fp_remote_filter:
+                        continue
+                else:
+                    if entry.is_flatpak:
+                        continue
+                    if entry.repo_id != repo_filter and entry.from_repo_id != repo_filter:
+                        continue
+
+            if group_pkgs is not None and (entry.is_flatpak or entry.name not in group_pkgs):
                 continue
 
-            if group_pkgs is not None and entry.name not in group_pkgs:
+            if restricted is not None and entry.key not in restricted:
                 continue
 
-            if restricted is not None and (entry.name, entry.arch) not in restricted:
-                continue
-
-            if needle and needle not in entry.name.lower() and needle not in entry.summary.lower():
-                continue
+            if needle:
+                if (
+                    needle not in entry.name.lower()
+                    and needle not in entry.summary.lower()
+                    and needle not in entry.app_id.lower()
+                ):
+                    continue
 
             visible.append(idx)
 
@@ -418,6 +476,8 @@ class PackageTableModel(QtCore.QAbstractTableModel):
             key_fn = lambda idx: (order_rank[entries[idx].status], entries[idx].name.lower())
         elif col == ColumnId.NAME:
             key_fn = lambda idx: (entries[idx].name.lower(), entries[idx].arch)
+        elif col == ColumnId.SOURCE:
+            key_fn = lambda idx: (entries[idx].source, entries[idx].installation, entries[idx].name.lower())
         elif col == ColumnId.INSTALLED_VERSION:
             key_fn = lambda idx: (entries[idx].installed_evr, entries[idx].name.lower())
         elif col == ColumnId.AVAILABLE_VERSION:

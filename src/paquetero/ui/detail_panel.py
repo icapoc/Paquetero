@@ -132,6 +132,12 @@ class DetailPanel(QtWidgets.QWidget):
         self._versions_table.horizontalHeader().setStretchLastSection(True)
         self._tabs.addTab(self._versions_table, _tr("Versions"))
 
+        # 7. Permissions (Flatpak sandbox)
+        self._permissions_view = QtWidgets.QTextBrowser()
+        self._permissions_view.setOpenLinks(False)
+        self._tabs.addTab(self._permissions_view, _tr("Permissions"))
+        self._tabs.setTabVisible(6, False)
+
         self.clear()
 
     def set_navigation_state(self, *, can_back: bool, can_forward: bool) -> None:
@@ -150,13 +156,22 @@ class DetailPanel(QtWidgets.QWidget):
         self._files_count_label.setText("0")
         self._changelog_view.setPlainText("")
         self._versions_table.setRowCount(0)
+        self._permissions_view.setPlainText("")
+        self._tabs.setTabVisible(6, False)
+        for idx in range(6):
+            self._tabs.setTabVisible(idx, True)
 
     def show_loading(self, entry: CatalogEntry) -> None:
         """Muestra cabecera inmediata mientras se cargan los detalles pesados."""
         self._current_entry = entry
         evr = entry.installed_evr or entry.available_evr
-        self._title_label.setText(f"{entry.name}  ({entry.arch})")
-        self._badge_label.setText(f"{translate_status(entry.status)} · {evr}")
+        if entry.is_flatpak:
+            self._title_label.setText(f"{entry.name}  ({entry.app_id} · {entry.branch})")
+            scope_lbl = entry.installation or "system"
+            self._badge_label.setText(f"Flatpak ({scope_lbl}) · {translate_status(entry.status)} · {evr}")
+        else:
+            self._title_label.setText(f"{entry.name}  ({entry.arch})")
+            self._badge_label.setText(f"{translate_status(entry.status)} · {evr}")
         self._desc_view.setHtml(
             f"<p><b>{html.escape(entry.summary)}</b></p><p><i>{_tr('Loading full details...')}</i></p>"
         )
@@ -167,10 +182,20 @@ class DetailPanel(QtWidgets.QWidget):
         versions: Sequence[PackageSummary],
         reverse_deps: Sequence[PackageSummary],
     ) -> None:
-        """Populate all 6 detail tabs from backend data."""
+        """Populate detail tabs from backend data (RPM or Flatpak)."""
         if detail is None:
             self._desc_view.setPlainText(_tr("Detailed information was not found for this package."))
             return
+
+        if detail.source == "flatpak":
+            self._update_flatpak_detail(detail)
+            return
+
+        for idx in range(6):
+            self._tabs.setTabVisible(idx, True)
+        self._tabs.setTabVisible(6, False)
+        if self._tabs.currentIndex() == 6:
+            self._tabs.setCurrentIndex(0)
 
         evr = detail.evr
         self._title_label.setText(f"{detail.name}  ({detail.arch})")
@@ -190,6 +215,111 @@ class DetailPanel(QtWidgets.QWidget):
 
         self._render_changelogs(detail)
         self._render_versions(versions)
+
+    def _update_flatpak_detail(self, detail: PackageDetail) -> None:
+        self._tabs.setTabVisible(0, True)
+        self._tabs.setTabVisible(1, True)
+        for idx in (2, 3, 4, 5):
+            self._tabs.setTabVisible(idx, False)
+        self._tabs.setTabVisible(6, True)
+        if self._tabs.currentIndex() in {2, 3, 4, 5}:
+            self._tabs.setCurrentIndex(0)
+
+        entry = self._current_entry if self._current_entry and self._current_entry.is_flatpak else None
+        evr = detail.evr or detail.branch
+        self._title_label.setText(f"{detail.name}  ({detail.app_id or detail.name} · {detail.branch})")
+        status_label = (
+            translate_status(entry.status)
+            if entry is not None and entry.app_id == detail.app_id
+            else (_tr("Installed") if detail.is_installed else _tr("Available"))
+        )
+        scope_lbl = detail.installation or "system"
+        self._badge_label.setText(f"Flatpak ({scope_lbl}) · {status_label} · {evr}")
+
+        self._render_flatpak_description(detail, entry)
+        self._render_flatpak_dependencies(detail)
+        self._render_flatpak_permissions(detail)
+
+    def _render_flatpak_description(self, detail: PackageDetail, entry: CatalogEntry | None) -> None:
+        inst_ver = entry.installed_evr if entry and entry.installed_evr else (detail.evr if detail.is_installed else "—")
+        avail_ver = entry.available_evr if entry and entry.available_evr else (detail.evr if not detail.is_installed else "—")
+        desc_html = "<br/>".join(html.escape(line) for line in detail.description.splitlines()) or "—"
+        kind_lbl = _tr("Runtime") if detail.is_runtime else _tr("Application")
+        scope_lbl = _tr("Current user (--user)") if detail.installation == "user" else _tr("System-wide (--system)")
+        rows = [
+            (_tr("Summary"), html.escape(detail.summary or "—")),
+            (_tr("App ID"), f"<code>{html.escape(detail.app_id or detail.name)}</code>"),
+            (_tr("Branch"), html.escape(detail.branch or "—")),
+            (_tr("Type"), html.escape(kind_lbl)),
+            (_tr("Scope"), html.escape(scope_lbl)),
+            (_tr("Installed version"), html.escape(inst_ver)),
+            (_tr("Available version"), html.escape(avail_ver)),
+            (_tr("Architecture"), html.escape(detail.arch or "—")),
+            (_tr("Remote"), html.escape((entry.repo_id if entry else detail.repo_id) or "—")),
+            (_tr("Runtime"), f"<code>{html.escape(detail.runtime or '—')}</code>"),
+            (_tr("SDK"), f"<code>{html.escape(detail.sdk or '—')}</code>"),
+            (_tr("Installed size"), html.escape(format_size(detail.install_size))),
+            (_tr("Download size"), html.escape(format_size(detail.download_size))),
+            (_tr("License"), html.escape(detail.license or "—")),
+            (_tr("Ref"), f"<code>{html.escape(detail.ref or '—')}</code>"),
+            (_tr("Commit"), f"<code>{html.escape(detail.commit[:16] if detail.commit else '—')}</code>"),
+            (_tr("Collection"), html.escape(detail.collection or "—")),
+        ]
+        table_rows = "".join(
+            f"<tr><td style='padding:3px 10px 3px 0; opacity:0.75;'><b>{html.escape(k)}</b></td>"
+            f"<td style='padding:3px 0;'>{v}</td></tr>"
+            for k, v in rows
+        )
+        self._desc_view.setHtml(
+            f"""
+            <div style="font-family: sans-serif;">
+              <p style="font-size: 11pt;"><b>{html.escape(detail.summary or detail.name)}</b></p>
+              <p style="line-height: 1.4;">{desc_html}</p>
+              <hr style="border: none; border-top: 1px solid rgba(128,128,128,0.3);"/>
+              <table>{table_rows}</table>
+            </div>
+            """
+        )
+
+    def _render_flatpak_dependencies(self, detail: PackageDetail) -> None:
+        items = [x for x in (detail.runtime, detail.sdk) if x]
+        if not items:
+            self._deps_view.setHtml(f"<p><i>{_tr('No runtime or SDK dependencies declared.')}</i></p>")
+            return
+        links = "".join(
+            f"<li><a href='dep:{urllib.parse.quote(item, safe='')}'>{html.escape(item)}</a></li>"
+            for item in items
+        )
+        self._deps_view.setHtml(
+            f"<h4>{_tr('Flatpak Runtime & SDK')} ({len(items)})</h4><ul style='margin-top:4px;'>{links}</ul>"
+        )
+
+    def _render_flatpak_permissions(self, detail: PackageDetail) -> None:
+        if not detail.permissions:
+            msg = (
+                _tr("Permissions are only available for installed applications or when declared in metadata.")
+                if not detail.is_installed
+                else _tr("No sandbox permissions declared.")
+            )
+            self._permissions_view.setHtml(f"<p><i>{html.escape(msg)}</i></p>")
+            return
+
+        broad_tokens = {"host", "home", "all", "x11"}
+        blocks: list[str] = []
+        for category, values in detail.permissions.items():
+            lis: list[str] = []
+            for val in values:
+                is_broad = val.split(":")[0].lower() in broad_tokens
+                badge = (
+                    f" <span style='color:#d35400; font-weight:bold;'>[{_tr('broad access')}]</span>"
+                    if is_broad
+                    else ""
+                )
+                lis.append(f"<li><code>{html.escape(val)}</code>{badge}</li>")
+            blocks.append(
+                f"<h4>{html.escape(category)} ({len(values)})</h4><ul style='margin-top:2px;'>{''.join(lis)}</ul>"
+            )
+        self._permissions_view.setHtml("".join(blocks))
 
     def _render_description(self, detail: PackageDetail) -> None:
         entry = self._current_entry if self._current_entry and self._current_entry.name == detail.name else None

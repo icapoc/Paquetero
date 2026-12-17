@@ -1,20 +1,25 @@
 # paquetero
 
-A modern graphical RPM package manager for **Fedora**, built with **Python 3**, **PySide6 (Qt Widgets)**, and **dnf5daemon-server** over D-Bus (`org.rpm.dnf.v0`). Designed with native **GNOME / Adwaita** and **KDE Plasma / Breeze** light/dark desktop integration on Wayland and X11.
+A modern graphical **RPM** and **Flatpak** package manager for **Fedora**, built with **Python 3**, **PySide6 (Qt Widgets)**, **dnf5daemon-server** over D-Bus (`org.rpm.dnf.v0`), and the **Flatpak** CLI. Designed with native **GNOME / Adwaita** and **KDE Plasma / Breeze** light/dark desktop integration on Wayland and X11.
 
 ## Screenshots
 
-| Light Theme | Dark Theme |
+| Light Theme — Unified RPM & Flatpak Catalog | Dark Theme — Permissions & Mixed Queue |
 | :---: | :---: |
-| ![Paquetero Light Theme](docs/screenshots/phase5_final_light.png) | ![Paquetero Dark Theme](docs/screenshots/phase5_final_dark.png) |
+| ![Paquetero Light Theme](docs/screenshots/v020_main_light.png) | ![Paquetero Dark Theme](docs/screenshots/v020_main_dark.png) |
+
+| Flatpak Remotes Manager |
+| :---: |
+| ![Paquetero Flatpak Remotes](docs/screenshots/v020_flatpak_remotes.png) |
 
 ## Features
 
 - **Clean layered architecture**: `ui` / `models` / `services` / `backend`, powered by a virtualized table (`QAbstractTableModel` + SQLite cache) benchmarked with 75,000+ packages.
-- **Synaptic-style transaction workflow**: queue packages for install, upgrade, remove, reinstall, downgrade, or distro-sync, then review every resolved dependency, download size, and conflict before applying via PolicyKit (`dnf5daemon-server`).
+- **Unified RPM + Flatpak catalog & Synaptic-style queue**: browse, filter by source (`RPM` / `Flatpak`), queue installs, upgrades, removals, or reinstalls for both RPMs and Flatpaks in a single queue, review resolved dependencies and sizes, and execute combined transactions with live progress and cancellation.
+- **Full Flatpak support (`--system` & `--user`)**: manage applications and toggle runtime visibility, choose installation scope per action or set a default scope in **Preferences**, inspect sandbox permissions (highlighting broad host/home/X11 access), install local `.flatpak` bundles and `.flatpakref` files (with drag-and-drop), and configure **Flatpak Remotes** (including one-click Flathub setup).
 - **Safety first**: the GUI never runs as `root`; reinforced confirmation before removing critical system packages (`kernel`, `plasma`, `kwin`, `systemd`, `dnf5`) and explicit OpenPGP key fingerprint confirmation.
-- **Full system management**: comps groups and desktop environments, RPM repositories & COPR, CVE security advisories and errata, transaction history (`undo` / `redo` / dry-run preview), offline updates, unneeded package cleanup (`autoremove`), `versionlock`, install reason (`dnf5 mark`), local `.rpm` installation (with drag-and-drop), and an expandable console showing the equivalent `dnf5` command.
-- **Desktop polish & i18n**: automatic system light/dark detection (`GNOME` & `KDE`), in-app **Preferences** theme switcher (`Ctrl+,`), command palette (`Ctrl+K`), persistent layout/columns via `QSettings`, and full English + Spanish translations via Qt Linguist `.ts`/`.qm` catalogs.
+- **Full RPM system management**: comps groups and desktop environments, RPM repositories & COPR, CVE security advisories and errata, transaction history (`undo` / `redo` / dry-run preview), offline updates, unneeded package cleanup (`autoremove`), `versionlock`, install reason (`dnf5 mark`), local `.rpm` installation (with drag-and-drop), and an expandable console showing the equivalent `dnf5` / `flatpak` commands.
+- **Desktop polish & i18n**: automatic system light/dark detection (`GNOME` & `KDE`), in-app **Preferences** theme & Flatpak scope switcher (`Ctrl+,`), command palette (`Ctrl+K`), persistent layout/columns via `QSettings`, and full English + Spanish translations via Qt Linguist `.ts`/`.qm` catalogs.
 
 ## Running from source
 
@@ -24,10 +29,10 @@ cd paquetero
 # Safe simulation mode (no system changes)
 PYTHONPATH=src python3 -m paquetero --mock --mock-scale 75000
 
-# Live D-Bus mode (strictly read-only)
+# Live D-Bus + Flatpak mode (strictly read-only)
 PYTHONPATH=src python3 -m paquetero --live-readonly
 
-# Full live mode (PolicyKit authorization for mutating transactions)
+# Full live mode (PolicyKit authorization for mutating RPM & Flatpak transactions)
 PYTHONPATH=src python3 -m paquetero --live
 ```
 
@@ -57,10 +62,10 @@ Build a source & binary RPM locally:
 
 ```bash
 mkdir -p ~/rpmbuild/{SOURCES,SRPMS,RPMS}
-tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/paquetero-0.1.0.tar.gz \
-  --transform 's,^paquetero,paquetero-0.1.0,' -C .. paquetero
+tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/paquetero-0.2.0.tar.gz \
+  --transform 's,^paquetero,paquetero-0.2.0,' -C .. paquetero
 rpmbuild -ba paquetero.spec
-rpmlint ~/rpmbuild/RPMS/noarch/paquetero-0.1.0-*.noarch.rpm
+rpmlint ~/rpmbuild/RPMS/noarch/paquetero-0.2.0-*.noarch.rpm
 ```
 
 Install from Fedora COPR (once published from `https://github.com/icapoc/paquetero`):
@@ -74,7 +79,7 @@ Publish to Fedora COPR:
 
 ```bash
 copr-cli create paquetero --chroot fedora-45-x86_64 --chroot fedora-rawhide-x86_64
-copr-cli build paquetero ~/rpmbuild/SRPMS/paquetero-0.1.0-*.src.rpm
+copr-cli build paquetero ~/rpmbuild/SRPMS/paquetero-0.2.0-*.src.rpm
 ```
 
 ## License

@@ -5,7 +5,8 @@ from __future__ import annotations
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from paquetero.backend.cli_adapter import CoprRepoEntry
-from paquetero.models.entities import RepoInfo
+from paquetero.backend.flatpak_adapter import FLATHUB_REPO_URL
+from paquetero.models.entities import FlatpakRemoteInfo, RepoInfo
 from paquetero.services.command_preview import CommandPreviewService
 from paquetero.services.repo_service import RepoService
 
@@ -19,15 +20,22 @@ class RepoManagerDialog(QtWidgets.QDialog):
 
     repos_changed = QtCore.Signal()
 
-    def __init__(self, repo_service: RepoService, parent: QtWidgets.QWidget | None = None) -> None:
+    def __init__(
+        self,
+        repo_service: RepoService,
+        parent: QtWidgets.QWidget | None = None,
+        *,
+        initial_tab: int = 0,
+    ) -> None:
         super().__init__(parent)
         self._service = repo_service
         self._all_repos: list[RepoInfo] = []
         self._visible_repos: list[RepoInfo] = []
         self._coprs: list[CoprRepoEntry] = []
+        self._flatpak_remotes: list[FlatpakRemoteInfo] = []
 
-        self.setWindowTitle(_tr("RPM & COPR Repositories"))
-        self.resize(920, 590)
+        self.setWindowTitle(_tr("Repositories, COPR & Flatpak Remotes"))
+        self.resize(940, 610)
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.setSpacing(8)
@@ -37,10 +45,13 @@ class RepoManagerDialog(QtWidgets.QDialog):
 
         self._tabs.addTab(self._build_repos_tab(), _tr("RPM Repositories"))
         self._tabs.addTab(self._build_copr_tab(), _tr("COPR (Community)"))
+        self._tabs.addTab(self._build_flatpak_tab(), _tr("Flatpak Remotes"))
+        if 0 <= initial_tab < self._tabs.count():
+            self._tabs.setCurrentIndex(initial_tab)
 
         # Command preview + status
         cmd_row = QtWidgets.QHBoxLayout()
-        cmd_row.addWidget(QtWidgets.QLabel(_tr("dnf5 command:")))
+        cmd_row.addWidget(QtWidgets.QLabel(_tr("Command:")))
         self._cmd_edit = QtWidgets.QLineEdit()
         self._cmd_edit.setReadOnly(True)
         self._cmd_edit.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont))
@@ -56,6 +67,7 @@ class RepoManagerDialog(QtWidgets.QDialog):
         layout.addLayout(footer)
 
         self._service.repos_loaded.connect(self._on_repos_loaded)
+        self._service.flatpak_remotes_loaded.connect(self._on_flatpak_remotes_loaded)
         self._service.operation_finished.connect(self._on_operation_finished)
         self._service.log_emitted.connect(lambda _msg, cmd: self._cmd_edit.setText(cmd))
         self._service.error_occurred.connect(self._status_label.setText)
@@ -199,9 +211,72 @@ class RepoManagerDialog(QtWidgets.QDialog):
         layout.addLayout(btn_row)
         return tab
 
+    def _build_flatpak_tab(self) -> QtWidgets.QWidget:
+        tab = QtWidgets.QWidget()
+        layout = QtWidgets.QVBoxLayout(tab)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(8)
+
+        add_row = QtWidgets.QHBoxLayout()
+        self._fp_name_edit = QtWidgets.QLineEdit()
+        self._fp_name_edit.setPlaceholderText(_tr("Remote name (e.g. flathub)"))
+        add_row.addWidget(self._fp_name_edit, 1)
+
+        self._fp_url_edit = QtWidgets.QLineEdit()
+        self._fp_url_edit.setPlaceholderText(_tr("URL or .flatpakrepo (e.g. https://dl.flathub.org/repo/flathub.flatpakrepo)"))
+        add_row.addWidget(self._fp_url_edit, 3)
+
+        self._fp_scope_combo = QtWidgets.QComboBox()
+        self._fp_scope_combo.addItem(_tr("System (--system)"), "system")
+        self._fp_scope_combo.addItem(_tr("User (--user)"), "user")
+        add_row.addWidget(self._fp_scope_combo)
+
+        self._fp_add_btn = QtWidgets.QPushButton(_tr("Add remote"))
+        self._fp_add_btn.setIcon(QtGui.QIcon.fromTheme("list-add"))
+        self._fp_add_btn.clicked.connect(self._on_add_flatpak_remote)
+        add_row.addWidget(self._fp_add_btn)
+
+        self._fp_flathub_btn = QtWidgets.QPushButton(_tr("Add Flathub"))
+        self._fp_flathub_btn.setToolTip(_tr("Quickly configure the official Flathub remote in the selected scope"))
+        self._fp_flathub_btn.clicked.connect(self._on_add_flathub)
+        add_row.addWidget(self._fp_flathub_btn)
+        layout.addLayout(add_row)
+
+        self._flatpak_table = QtWidgets.QTableWidget(0, 6)
+        self._flatpak_table.setHorizontalHeaderLabels(
+            [_tr("Status"), _tr("Name"), _tr("Title"), _tr("Scope"), _tr("URL"), _tr("Priority")]
+        )
+        self._flatpak_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self._flatpak_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+        self._flatpak_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._flatpak_table.setAlternatingRowColors(True)
+        self._flatpak_table.verticalHeader().setVisible(False)
+        self._flatpak_table.horizontalHeader().setSectionResizeMode(4, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self._flatpak_table.currentCellChanged.connect(lambda *_: self._sync_flatpak_buttons())
+        layout.addWidget(self._flatpak_table, 1)
+
+        btn_row = QtWidgets.QHBoxLayout()
+        btn_row.addStretch()
+        self._fp_toggle_btn = QtWidgets.QPushButton(_tr("Disable"))
+        self._fp_toggle_btn.setEnabled(False)
+        self._fp_toggle_btn.clicked.connect(self._on_toggle_flatpak_remote)
+        btn_row.addWidget(self._fp_toggle_btn)
+
+        self._fp_remove_btn = QtWidgets.QPushButton(_tr("Remove remote"))
+        self._fp_remove_btn.setIcon(QtGui.QIcon.fromTheme("edit-delete"))
+        self._fp_remove_btn.setEnabled(False)
+        self._fp_remove_btn.clicked.connect(self._on_remove_flatpak_remote)
+        btn_row.addWidget(self._fp_remove_btn)
+        layout.addLayout(btn_row)
+        return tab
+
     def reload(self) -> None:
-        self._status_label.setText(_tr("Loading repositories and COPR..."))
+        self._status_label.setText(_tr("Loading repositories, COPR, and Flatpak remotes..."))
         self._service.load_all()
+
+    def _on_flatpak_remotes_loaded(self, remotes: list[FlatpakRemoteInfo]) -> None:
+        self._flatpak_remotes = sorted(remotes, key=lambda r: (not r.enabled, r.scope, r.name))
+        self._refresh_flatpak_table()
 
     def _on_repos_loaded(self, repos: list[RepoInfo], coprs: list[CoprRepoEntry]) -> None:
         self._all_repos = repos
@@ -210,7 +285,12 @@ class RepoManagerDialog(QtWidgets.QDialog):
         self._refresh_copr_table()
         enabled_n = sum(1 for r in repos if r.enabled)
         self._status_label.setText(
-            _tr("{} repositories ({} enabled) · {} COPR").format(len(repos), enabled_n, len(coprs))
+            _tr("{} repositories ({} enabled) · {} COPR · {} Flatpak remotes").format(
+                len(repos),
+                enabled_n,
+                len(coprs),
+                len(self._flatpak_remotes),
+            )
         )
 
     def _refresh_repo_table(self) -> None:
@@ -347,6 +427,80 @@ class RepoManagerDialog(QtWidgets.QDialog):
         if entry is None:
             return
         self._service.copr_action("remove", entry.slug, hub=entry.hub)
+
+    def _refresh_flatpak_table(self) -> None:
+        self._flatpak_table.setRowCount(len(self._flatpak_remotes))
+        for row, rem in enumerate(self._flatpak_remotes):
+            state = _tr("Enabled") if rem.enabled else _tr("Disabled")
+            scope_lbl = _tr("User") if rem.scope == "user" else _tr("System")
+            vals = (state, rem.name, rem.title or rem.name, scope_lbl, rem.url or "—", str(rem.priority))
+            for col, val in enumerate(vals):
+                item = QtWidgets.QTableWidgetItem(val)
+                if col == 0:
+                    item.setForeground(QtGui.QBrush(QtGui.QColor("#27ae60" if rem.enabled else "#7f8c8d")))
+                self._flatpak_table.setItem(row, col, item)
+        self._flatpak_table.resizeColumnToContents(0)
+        self._flatpak_table.resizeColumnToContents(1)
+        self._flatpak_table.resizeColumnToContents(3)
+        self._flatpak_table.resizeColumnToContents(5)
+        if self._flatpak_remotes:
+            self._flatpak_table.selectRow(0)
+        self._sync_flatpak_buttons()
+
+    def _selected_flatpak_remote(self) -> FlatpakRemoteInfo | None:
+        row = self._flatpak_table.currentRow()
+        if 0 <= row < len(self._flatpak_remotes):
+            return self._flatpak_remotes[row]
+        return None
+
+    def _sync_flatpak_buttons(self) -> None:
+        rem = self._selected_flatpak_remote()
+        if rem is None:
+            self._fp_toggle_btn.setEnabled(False)
+            self._fp_remove_btn.setEnabled(False)
+            return
+        self._fp_toggle_btn.setEnabled(True)
+        self._fp_toggle_btn.setText(_tr("Disable") if rem.enabled else _tr("Enable"))
+        self._fp_remove_btn.setEnabled(True)
+
+    def _on_add_flatpak_remote(self) -> None:
+        name = self._fp_name_edit.text().strip()
+        url = self._fp_url_edit.text().strip()
+        scope = str(self._fp_scope_combo.currentData() or "system")
+        if not name or not url:
+            QtWidgets.QMessageBox.warning(
+                self,
+                _tr("Incomplete Flatpak remote"),
+                _tr("Enter both the remote name and its repository or .flatpakrepo URL."),
+            )
+            return
+        self._fp_name_edit.clear()
+        self._fp_url_edit.clear()
+        self._service.add_flatpak_remote(name, url, scope=scope)
+
+    def _on_add_flathub(self) -> None:
+        scope = str(self._fp_scope_combo.currentData() or "system")
+        self._service.add_flatpak_remote("flathub", FLATHUB_REPO_URL, scope=scope)
+
+    def _on_toggle_flatpak_remote(self) -> None:
+        rem = self._selected_flatpak_remote()
+        if rem is None:
+            return
+        self._service.toggle_flatpak_remote(rem.name, not rem.enabled, scope=rem.scope)
+
+    def _on_remove_flatpak_remote(self) -> None:
+        rem = self._selected_flatpak_remote()
+        if rem is None:
+            return
+        reply = QtWidgets.QMessageBox.question(
+            self,
+            _tr("Remove Flatpak remote"),
+            _tr("Remove Flatpak remote '{}' ({})?").format(rem.name, rem.scope),
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        if reply == QtWidgets.QMessageBox.StandardButton.Yes:
+            self._service.remove_flatpak_remote(rem.name, scope=rem.scope)
 
     def _on_operation_finished(self, ok: bool, message: str) -> None:
         self._status_label.setText(message)

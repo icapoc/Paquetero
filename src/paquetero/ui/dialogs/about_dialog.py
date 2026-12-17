@@ -47,8 +47,8 @@ class AboutDialog(QtWidgets.QDialog):
 
         desc_lbl = QtWidgets.QLabel(
             _tr(
-                "Graphical RPM package manager for Fedora featuring a Synaptic-style "
-                "transaction queue, multi-arch filtering, comps groups, COPR, and CVE advisories."
+                "Graphical RPM and Flatpak package manager for Fedora featuring a Synaptic-style "
+                "transaction queue, multi-arch filtering, comps groups, COPR, Flatpak remotes, and CVE advisories."
             )
         )
         desc_lbl.setWordWrap(True)
@@ -62,7 +62,7 @@ class AboutDialog(QtWidgets.QDialog):
         form.addRow(_tr("License:"), QtWidgets.QLabel("GPL-3.0-or-later"))
         form.addRow(
             _tr("Stack:"),
-            QtWidgets.QLabel("Python 3 · PySide6 (Qt 6) · dbus-fast · dnf5daemon-server"),
+            QtWidgets.QLabel("Python 3 · PySide6 (Qt 6) · dbus-fast · dnf5daemon-server · Flatpak"),
         )
         form.addRow(
             _tr("Translations:"),

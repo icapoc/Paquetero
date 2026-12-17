@@ -39,9 +39,16 @@ class CatalogCache:
         return conn
 
     def _init_schema(self) -> None:
+        cols = {
+            row[1]
+            for row in self._conn.execute("PRAGMA table_info(catalog_entries)").fetchall()
+        }
+        if cols and "entry_key" not in cols:
+            self._conn.execute("DROP TABLE catalog_entries")
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS catalog_entries (
+                entry_key TEXT NOT NULL,
                 name TEXT NOT NULL,
                 arch TEXT NOT NULL,
                 installed_evr TEXT NOT NULL,
@@ -56,7 +63,14 @@ class CatalogCache:
                 pkg_group TEXT NOT NULL,
                 nevra TEXT NOT NULL,
                 is_unneeded INTEGER NOT NULL,
-                PRIMARY KEY (name, arch)
+                source TEXT NOT NULL DEFAULT 'rpm',
+                app_id TEXT NOT NULL DEFAULT '',
+                branch TEXT NOT NULL DEFAULT '',
+                installation TEXT NOT NULL DEFAULT '',
+                is_runtime INTEGER NOT NULL DEFAULT 0,
+                ref TEXT NOT NULL DEFAULT '',
+                runtime TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (entry_key, arch)
             )
             """
         )
@@ -70,6 +84,7 @@ class CatalogCache:
         """Reemplaza atómicamente el catálogo almacenado en SQLite."""
         rows = [
             (
+                e.key[0],
                 e.name,
                 e.arch,
                 e.installed_evr,
@@ -84,6 +99,13 @@ class CatalogCache:
                 e.group,
                 e.nevra,
                 1 if e.is_unneeded else 0,
+                e.source,
+                e.app_id,
+                e.branch,
+                e.installation,
+                1 if e.is_runtime else 0,
+                e.ref,
+                e.runtime,
             )
             for e in entries
         ]
@@ -92,10 +114,11 @@ class CatalogCache:
             self._conn.executemany(
                 """
                 INSERT INTO catalog_entries (
-                    name, arch, installed_evr, available_evr, status,
+                    entry_key, name, arch, installed_evr, available_evr, status,
                     repo_id, from_repo_id, install_size, download_size,
-                    summary, reason, pkg_group, nevra, is_unneeded
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    summary, reason, pkg_group, nevra, is_unneeded,
+                    source, app_id, branch, installation, is_runtime, ref, runtime
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 rows,
             )
@@ -106,7 +129,8 @@ class CatalogCache:
             """
             SELECT name, arch, installed_evr, available_evr, status,
                    repo_id, from_repo_id, install_size, download_size,
-                   summary, reason, pkg_group, nevra, is_unneeded
+                   summary, reason, pkg_group, nevra, is_unneeded,
+                   source, app_id, branch, installation, is_runtime, ref, runtime
             FROM catalog_entries
             """
         )
@@ -126,6 +150,13 @@ class CatalogCache:
                 group=row[11],
                 nevra=row[12],
                 is_unneeded=bool(row[13]),
+                source=row[14],
+                app_id=row[15],
+                branch=row[16],
+                installation=row[17],
+                is_runtime=bool(row[18]),
+                ref=row[19],
+                runtime=row[20],
             )
             for row in cursor
         ]

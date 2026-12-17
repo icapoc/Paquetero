@@ -21,6 +21,7 @@ class PackageTableView(QtWidgets.QTableView):
     filter_repo_requested = QtCore.Signal(str)
     command_copied = QtCore.Signal(str)
     mark_action_requested = QtCore.Signal(object, object)  # CatalogEntry, PendingAction
+    mark_flatpak_action_requested = QtCore.Signal(object, object, str)  # CatalogEntry, PendingAction, scope_override
     unmark_requested = QtCore.Signal(object)  # CatalogEntry
     versionlock_toggle_requested = QtCore.Signal(object, bool)  # CatalogEntry, lock (True/False)
     mark_reason_requested = QtCore.Signal(object, str)  # CatalogEntry, reason
@@ -65,6 +66,7 @@ class PackageTableView(QtWidgets.QTableView):
         widths = {
             ColumnId.STATUS: 105,
             ColumnId.NAME: 185,
+            ColumnId.SOURCE: 120,
             ColumnId.INSTALLED_VERSION: 115,
             ColumnId.AVAILABLE_VERSION: 115,
             ColumnId.ARCH: 65,
@@ -139,6 +141,10 @@ class PackageTableView(QtWidgets.QTableView):
             return
 
         menu = QtWidgets.QMenu(self)
+        if entry.is_flatpak:
+            self._show_flatpak_row_menu(menu, entry, pos)
+            return
+
         action_map: dict[QtGui.QAction, PendingAction] = {}
         if entry.status == PackageStatus.AVAILABLE:
             act = menu.addAction(QtGui.QIcon.fromTheme("list-add"), _tr("Mark for installation"))
@@ -214,3 +220,68 @@ class PackageTableView(QtWidgets.QTableView):
             self.command_copied.emit(cmd)
         elif chosen == filter_repo and entry.repo_id:
             self.filter_repo_requested.emit(entry.repo_id)
+
+    def _show_flatpak_row_menu(
+        self,
+        menu: QtWidgets.QMenu,
+        entry: CatalogEntry,
+        pos: QtCore.QPoint,
+    ) -> None:
+        fp_actions: dict[QtGui.QAction, tuple[PendingAction, str]] = {}
+        if entry.status == PackageStatus.AVAILABLE:
+            act_def = menu.addAction(QtGui.QIcon.fromTheme("list-add"), _tr("Mark for installation"))
+            fp_actions[act_def] = (PendingAction.INSTALL, "")
+            scope_menu = menu.addMenu(_tr("Install with scope..."))
+            act_sys = scope_menu.addAction(_tr("System-wide (--system)"))
+            act_usr = scope_menu.addAction(_tr("Current user (--user)"))
+            fp_actions[act_sys] = (PendingAction.INSTALL, "system")
+            fp_actions[act_usr] = (PendingAction.INSTALL, "user")
+        if entry.status == PackageStatus.UPGRADABLE:
+            act_up = menu.addAction(QtGui.QIcon.fromTheme("software-update-available"), _tr("Mark for upgrade"))
+            fp_actions[act_up] = (PendingAction.UPGRADE, "")
+        if entry.status in (PackageStatus.INSTALLED, PackageStatus.UPGRADABLE):
+            act_rm = menu.addAction(QtGui.QIcon.fromTheme("edit-delete"), _tr("Mark for removal"))
+            fp_actions[act_rm] = (PendingAction.REMOVE, "")
+            act_re = menu.addAction(QtGui.QIcon.fromTheme("view-refresh"), _tr("Mark for reinstall"))
+            fp_actions[act_re] = (PendingAction.REINSTALL, "")
+
+        unmark_act: QtGui.QAction | None = None
+        if self._queue is not None and self._queue.action_for(*entry.key) is not None:
+            unmark_act = menu.addAction(QtGui.QIcon.fromTheme("edit-undo"), _tr("Remove mark from queue"))
+
+        menu.addSeparator()
+        copy_name = menu.addAction(_tr("Copy name"))
+        copy_app_id = menu.addAction(_tr("Copy App ID"))
+        copy_cmd = menu.addAction(_tr("Copy flatpak info command"))
+        menu.addSeparator()
+        filter_remote = menu.addAction(_tr("Filter by remote '{}'").format(entry.repo_id))
+        filter_remote.setEnabled(bool(entry.repo_id))
+
+        chosen = menu.exec(self.viewport().mapToGlobal(pos))
+        if chosen is None:
+            return
+        if chosen in fp_actions:
+            action, scope_override = fp_actions[chosen]
+            self.mark_flatpak_action_requested.emit(entry, action, scope_override)
+            return
+        if chosen == unmark_act:
+            self.unmark_requested.emit(entry)
+            return
+
+        clipboard = QtWidgets.QApplication.clipboard()
+        if chosen == copy_name:
+            clipboard.setText(entry.name)
+        elif chosen == copy_app_id:
+            clipboard.setText(entry.app_id or entry.name)
+        elif chosen == copy_cmd:
+            cmd = CommandPreviewService.flatpak_info(
+                entry.app_id or entry.name,
+                remote=entry.repo_id,
+                scope=entry.installation or "system",
+                is_installed=entry.status != PackageStatus.AVAILABLE,
+            )
+            clipboard.setText(cmd)
+            self.command_copied.emit(cmd)
+        elif chosen == filter_remote and entry.repo_id:
+            scope = entry.installation or "system"
+            self.filter_repo_requested.emit(f"flatpak:{scope}:{entry.repo_id}")

@@ -10,6 +10,7 @@ from PySide6 import QtCore, QtGui
 
 from paquetero.models.entities import (
     CatalogEntry,
+    FlatpakScope,
     PackageStatus,
     PendingAction,
     QueuedChange,
@@ -30,6 +31,7 @@ def translate_pending_action(action: PendingAction) -> str:
         PendingAction.DOWNGRADE: _tr("Downgrade"),
         PendingAction.DISTRO_SYNC: _tr("Distro-sync"),
         PendingAction.INSTALL_LOCAL_RPM: _tr("Install .rpm"),
+        PendingAction.INSTALL_LOCAL_FLATPAK: _tr("Install Flatpak"),
     }
     return labels.get(action, str(action))
 
@@ -110,18 +112,38 @@ class ChangeQueueModel(QtCore.QAbstractTableModel):
         for entry in entries:
             if entry.status != PackageStatus.UPGRADABLE:
                 continue
-            if self._by_key.get(entry.key) is not None and self._by_key[entry.key].action == PendingAction.UPGRADE:
+            existing = self._by_key.get(entry.key)
+            if existing is not None and existing.action == PendingAction.UPGRADE:
                 continue
-            spec = f"{entry.name}.{entry.arch}" if entry.arch else entry.name
-            to_add.append(
-                QueuedChange(
-                    action=PendingAction.UPGRADE,
-                    name=entry.name,
-                    arch=entry.arch,
-                    spec=spec,
-                    summary=entry.summary,
+            if entry.is_flatpak:
+                to_add.append(
+                    QueuedChange(
+                        action=PendingAction.UPGRADE,
+                        name=entry.name,
+                        arch=entry.arch,
+                        spec=entry.ref or entry.app_id or entry.name,
+                        summary=entry.summary,
+                        source="flatpak",
+                        app_id=entry.app_id,
+                        branch=entry.branch,
+                        remote=entry.repo_id or entry.from_repo_id,
+                        installation=entry.installation or str(FlatpakScope.SYSTEM),
+                        entry_key=entry.key[0],
+                        install_size=entry.install_size,
+                        download_size=entry.download_size,
+                    )
                 )
-            )
+            else:
+                spec = f"{entry.name}.{entry.arch}" if entry.arch else entry.name
+                to_add.append(
+                    QueuedChange(
+                        action=PendingAction.UPGRADE,
+                        name=entry.name,
+                        arch=entry.arch,
+                        spec=spec,
+                        summary=entry.summary,
+                    )
+                )
         if not to_add:
             return 0
         self.beginResetModel()
@@ -191,6 +213,7 @@ class ChangeQueueModel(QtCore.QAbstractTableModel):
             colors = {
                 PendingAction.INSTALL: "#2980b9",
                 PendingAction.INSTALL_LOCAL_RPM: "#2980b9",
+                PendingAction.INSTALL_LOCAL_FLATPAK: "#16a085",
                 PendingAction.UPGRADE: "#d35400",
                 PendingAction.REMOVE: "#c0392b",
                 PendingAction.REINSTALL: "#8e44ad",

@@ -1,15 +1,15 @@
 [Desktop Entry]
 Type=Application
 Name=Paquetero
-GenericName=RPM Package Manager
-GenericName[es]=Gestor de paquetes RPM
-Comment=Graphical RPM package manager for Fedora powered by dnf5daemon
-Comment[es]=Gestor gráfico de paquetes RPM para Fedora sobre dnf5daemon
+GenericName=RPM & Flatpak Package Manager
+GenericName[es]=Gestor de paquetes RPM y Flatpak
+Comment=Graphical RPM and Flatpak package manager for Fedora powered by dnf5daemon and Flatpak
+Comment[es]=Gestor gráfico de paquetes RPM y Flatpak para Fedora sobre dnf5daemon y Flatpak
 Exec=paquetero --live
 Icon=io.github.paquetero.Paquetero
 Terminal=false
 Categories=Settings;PackageManager;Qt;
-Keywords=rpm;dnf;dnf5;package;software;fedora;copr;synaptic;
+Keywords=rpm;dnf;dnf5;flatpak;flathub;package;software;fedora;copr;synaptic;
 StartupNotify=true
 StartupWMClass=Paquetero
 X-KDE-SubstituteUID=false

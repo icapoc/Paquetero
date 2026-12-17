@@ -6,19 +6,25 @@ import asyncio
 import contextlib
 import re
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from paquetero.backend.cli_adapter import CoprRepoEntry, Dnf5CliAdapter, VersionlockEntry
 from paquetero.backend.dbus_client import Dnf5DbusClient
+from paquetero.backend.flatpak_adapter import FlatpakCliAdapter
 from paquetero.models.entities import (
     AdvisoryInfo,
+    FlatpakRemoteInfo,
+    FlatpakScope,
     GpgKeyRequest,
     GroupInfo,
     HistoryTransaction,
     OfflineStatus,
     PackageDetail,
     PackageSummary,
+    PendingAction,
+    QueuedChange,
     RepoInfo,
     ResolvedTransaction,
     TransactionProgressEvent,
@@ -101,11 +107,13 @@ class DbusBackend:
         self,
         dbus_client: Dnf5DbusClient | None = None,
         cli_adapter: Dnf5CliAdapter | None = None,
+        flatpak_adapter: FlatpakCliAdapter | None = None,
         *,
         read_only: bool = True,
     ) -> None:
         self._client = dbus_client or Dnf5DbusClient()
         self._cli = cli_adapter or Dnf5CliAdapter(allow_privileged=not read_only)
+        self._flatpak = flatpak_adapter or FlatpakCliAdapter(read_only=read_only)
         self._read_only = read_only
 
     @property
@@ -495,3 +503,272 @@ class DbusBackend:
         ok = res.returncode == 0
         msg = res.stdout.strip() or res.stderr.strip() or ("Completed" if ok else "dnf5 mark command failed")
         return ok, msg
+
+    # --- Soporte Flatpak ---
+
+    async def list_flatpak_packages(self) -> list[PackageSummary]:
+        if not self._flatpak.is_available:
+            return []
+
+        installed: list[PackageSummary] = []
+        with contextlib.suppress(Exception):
+            res_inst = await self._flatpak.run(self._flatpak.build_list_installed_cmd(), timeout=20.0)
+            if res_inst.returncode == 0:
+                installed = self._flatpak.parse_installed_list(res_inst.stdout)
+
+        remotes = await self.list_flatpak_remotes()
+        enabled_remotes = [r for r in remotes if r.enabled and not r.no_enumerate]
+
+        async def _fetch_remote(remote: FlatpakRemoteInfo) -> list[PackageSummary]:
+            with contextlib.suppress(Exception):
+                res = await self._flatpak.run(
+                    self._flatpak.build_remote_ls_cmd(remote.name, scope=remote.scope, cached=True),
+                    timeout=20.0,
+                )
+                if res.returncode == 0:
+                    return self._flatpak.parse_remote_ls(
+                        res.stdout, scope=remote.scope, remote_fallback=remote.name
+                    )
+            return []
+
+        async def _fetch_updates(scope: str) -> list[PackageSummary]:
+            with contextlib.suppress(Exception):
+                res = await self._flatpak.run(
+                    self._flatpak.build_remote_ls_cmd("", scope=scope, updates_only=True),
+                    timeout=10.0,
+                )
+                if res.returncode == 0:
+                    return self._flatpak.parse_remote_ls(
+                        res.stdout, scope=scope, updates_only=True
+                    )
+            return []
+
+        tasks: list[Awaitable[list[PackageSummary]]] = [
+            *(_fetch_remote(r) for r in enabled_remotes),
+            _fetch_updates(str(FlatpakScope.SYSTEM)),
+            _fetch_updates(str(FlatpakScope.USER)),
+        ]
+        batches = await asyncio.gather(*tasks, return_exceptions=True) if tasks else []
+        remote_batches = batches[: len(enabled_remotes)]
+        update_batches = batches[len(enabled_remotes) :]
+
+        available: list[PackageSummary] = []
+        for batch in remote_batches:
+            if isinstance(batch, list):
+                available.extend(batch)
+
+        updates: list[PackageSummary] = []
+        for batch in update_batches:
+            if isinstance(batch, list):
+                updates.extend(batch)
+
+        update_by_key: dict[tuple[str, str, str, str], PackageSummary] = {
+            (u.installation or str(FlatpakScope.SYSTEM), u.app_id or u.name, u.branch, u.arch): u
+            for u in updates
+        }
+
+        if update_by_key:
+            installed = [
+                replace(p, has_update=True, download_size=upd.download_size)
+                if (upd := update_by_key.get((p.installation or str(FlatpakScope.SYSTEM), p.app_id or p.name, p.branch, p.arch)))
+                else p
+                for p in installed
+            ]
+            seen_avail = {(p.installation or str(FlatpakScope.SYSTEM), p.app_id or p.name, p.branch, p.arch) for p in available}
+            available = [
+                replace(p, has_update=True)
+                if (p.installation or str(FlatpakScope.SYSTEM), p.app_id or p.name, p.branch, p.arch) in update_by_key
+                else p
+                for p in available
+            ]
+            for u_key, u in update_by_key.items():
+                if u_key not in seen_avail:
+                    available.append(u)
+
+        return [*installed, *available]
+
+    async def get_flatpak_detail(
+        self,
+        app_id: str,
+        *,
+        arch: str = "",
+        branch: str = "",
+        remote: str = "",
+        installation: str = "system",
+        is_installed: bool = True,
+    ) -> PackageDetail | None:
+        if not self._flatpak.is_available:
+            return None
+        scope = str(FlatpakScope.USER) if installation == FlatpakScope.USER else str(FlatpakScope.SYSTEM)
+        target = f"{app_id}/{arch}/{branch}" if (arch and branch) else app_id
+
+        if is_installed:
+            info_res, perm_res = await asyncio.gather(
+                self._flatpak.run(self._flatpak.build_info_cmd(target, scope=scope), timeout=15.0),
+                self._flatpak.run(self._flatpak.build_info_permissions_cmd(target, scope=scope), timeout=15.0),
+                return_exceptions=True,
+            )
+            if isinstance(info_res, BaseException) or info_res.returncode != 0:
+                if target != app_id:
+                    info_res = await self._flatpak.run(self._flatpak.build_info_cmd(app_id, scope=scope), timeout=15.0)
+                    perm_res = await self._flatpak.run(
+                        self._flatpak.build_info_permissions_cmd(app_id, scope=scope), timeout=15.0
+                    )
+                else:
+                    return None
+            if info_res.returncode != 0:
+                return None
+            perm_text = perm_res.stdout if not isinstance(perm_res, BaseException) and perm_res.returncode == 0 else ""
+            return self._flatpak.parse_info_output(
+                info_res.stdout,
+                permissions_text=perm_text,
+                is_installed=True,
+                scope=scope,
+                fallback_name=app_id,
+            )
+
+        if not remote:
+            return None
+        res = await self._flatpak.run(
+            self._flatpak.build_remote_info_cmd(remote, target, scope=scope, cached=True),
+            timeout=15.0,
+        )
+        if res.returncode != 0:
+            res = await self._flatpak.run(
+                self._flatpak.build_remote_info_cmd(remote, target, scope=scope, cached=False),
+                timeout=20.0,
+            )
+        if res.returncode != 0:
+            return None
+        return self._flatpak.parse_info_output(
+            res.stdout,
+            permissions_text="",
+            is_installed=False,
+            scope=scope,
+            fallback_name=app_id,
+        )
+
+    async def list_flatpak_remotes(self) -> list[FlatpakRemoteInfo]:
+        if not self._flatpak.is_available:
+            return []
+        with contextlib.suppress(Exception):
+            res = await self._flatpak.run(self._flatpak.build_list_remotes_cmd(), timeout=15.0)
+            if res.returncode == 0:
+                return self._flatpak.parse_remotes_list(res.stdout)
+        return []
+
+    async def add_flatpak_remote(
+        self,
+        name: str,
+        url: str,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        if self._read_only:
+            raise PermissionError("D-Bus backend is in read-only mode: Flatpak remote add blocked.")
+        spec = self._flatpak.build_remote_add_cmd(name, url, scope=scope)
+        res = await self._flatpak.run(spec, timeout=60.0)
+        ok = res.returncode == 0
+        msg = res.stdout.strip() or res.stderr.strip() or (
+            f"Flatpak remote '{name}' added." if ok else "Could not add Flatpak remote."
+        )
+        return ok, msg
+
+    async def set_flatpak_remote_enabled(
+        self,
+        name: str,
+        enabled: bool,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        if self._read_only:
+            raise PermissionError("D-Bus backend is in read-only mode: Flatpak remote change blocked.")
+        spec = self._flatpak.build_remote_modify_cmd(name, enabled=enabled, scope=scope)
+        res = await self._flatpak.run(spec, timeout=30.0)
+        ok = res.returncode == 0
+        msg = res.stdout.strip() or res.stderr.strip() or (
+            f"Flatpak remote '{name}' {'enabled' if enabled else 'disabled'}."
+            if ok
+            else "Could not modify Flatpak remote."
+        )
+        return ok, msg
+
+    async def remove_flatpak_remote(
+        self,
+        name: str,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        if self._read_only:
+            raise PermissionError("D-Bus backend is in read-only mode: Flatpak remote removal blocked.")
+        spec = self._flatpak.build_remote_delete_cmd(name, scope=scope)
+        res = await self._flatpak.run(spec, timeout=30.0)
+        ok = res.returncode == 0
+        msg = res.stdout.strip() or res.stderr.strip() or (
+            f"Flatpak remote '{name}' removed." if ok else "Could not remove Flatpak remote."
+        )
+        return ok, msg
+
+    async def inspect_local_flatpak(self, path: str) -> PackageSummary:
+        return self._flatpak.inspect_local_file(path)
+
+    async def execute_flatpak_changes(
+        self,
+        changes: Sequence[QueuedChange],
+        *,
+        default_scope: str = "system",
+        on_progress: Callable[[TransactionProgressEvent], None] | None = None,
+    ) -> tuple[bool, str]:
+        if self._read_only:
+            raise PermissionError("D-Bus backend is in read-only mode: Flatpak execution blocked.")
+        if not changes:
+            return True, ""
+
+        def _emit(event: TransactionProgressEvent) -> None:
+            if on_progress is not None:
+                on_progress(event)
+
+        grouped: dict[tuple[PendingAction, str, str], list[QueuedChange]] = {}
+        for ch in changes:
+            scope = ch.installation or default_scope or str(FlatpakScope.SYSTEM)
+            remote = ch.remote if ch.action in {PendingAction.INSTALL, PendingAction.REINSTALL} else ""
+            grouped.setdefault((ch.action, scope, remote), []).append(ch)
+
+        specs = []
+        for (action, scope, remote), batch in grouped.items():
+            if action == PendingAction.INSTALL_LOCAL_FLATPAK:
+                for ch in batch:
+                    specs.append(self._flatpak.build_install_local_cmd(ch.local_path or ch.spec, scope=scope))
+                continue
+            refs = [ch.spec or ch.app_id or ch.name for ch in batch]
+            if action == PendingAction.INSTALL:
+                specs.append(self._flatpak.build_install_cmd(refs, remote=remote, scope=scope))
+            elif action == PendingAction.REINSTALL:
+                specs.append(self._flatpak.build_install_cmd(refs, remote=remote, scope=scope, reinstall=True))
+            elif action == PendingAction.UPGRADE:
+                specs.append(self._flatpak.build_update_cmd(refs, scope=scope))
+            elif action == PendingAction.REMOVE:
+                specs.append(self._flatpak.build_uninstall_cmd(refs, scope=scope))
+
+        for idx, spec in enumerate(specs, start=1):
+            _emit(
+                TransactionProgressEvent(
+                    phase="transaction",
+                    message=f"Flatpak ({idx}/{len(specs)}): {spec.description}",
+                    percent=int((idx - 1) * 100 / max(1, len(specs))),
+                    current_item=spec.description,
+                    cancellable=True,
+                )
+            )
+            res = await self._flatpak.run_streaming(spec, on_progress=on_progress)
+            if self._flatpak._cancelled:
+                _emit(TransactionProgressEvent("cancelled", "Flatpak operation canceled.", 0, "", False))
+                return False, "Flatpak operation canceled by user."
+            if res.returncode != 0:
+                err = res.stderr.strip() or res.stdout.strip() or f"Flatpak command failed ({res.returncode})"
+                return False, err
+
+        return True, "Flatpak operations completed successfully."
+
+    async def cancel_flatpak_transaction(self) -> tuple[bool, str]:
+        return await self._flatpak.cancel()

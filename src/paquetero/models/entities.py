@@ -73,8 +73,27 @@ def _build_nevra(raw: Mapping[str, Any]) -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class FlatpakRemoteInfo:
+    """Información de un repositorio remoto Flatpak configurado."""
+
+    name: str
+    title: str = ""
+    url: str = ""
+    scope: str = "system"  # system | user
+    enabled: bool = True
+    priority: int = 1
+    options: tuple[str, ...] = ()
+    is_oci: bool = False
+    no_enumerate: bool = False
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.name, self.scope)
+
+
+@dataclass(frozen=True, slots=True)
 class PackageSummary:
-    """Representación ligera de un paquete RPM para tablas de >70.000 filas."""
+    """Representación ligera de un paquete RPM o Flatpak para tablas de >70.000 filas."""
 
     name: str
     epoch: str = "0"
@@ -91,6 +110,14 @@ class PackageSummary:
     summary: str = ""
     reason: str = ""
     group: str = ""
+    source: str = "rpm"  # rpm | flatpak
+    app_id: str = ""
+    branch: str = ""
+    installation: str = ""  # system | user
+    is_runtime: bool = False
+    ref: str = ""
+    runtime: str = ""
+    has_update: bool = False
 
     @classmethod
     def from_dbus_dict(cls, raw: Mapping[str, Any]) -> PackageSummary:
@@ -151,6 +178,19 @@ class PackageDetail:
     suggests: tuple[str, ...] = ()
     enhances: tuple[str, ...] = ()
     supplements: tuple[str, ...] = ()
+    source: str = "rpm"
+    app_id: str = ""
+    branch: str = ""
+    installation: str = ""
+    is_runtime: bool = False
+    ref: str = ""
+    runtime: str = ""
+    sdk: str = ""
+    commit: str = ""
+    parent_commit: str = ""
+    collection: str = ""
+    permissions: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    raw_permissions: str = ""
 
     @classmethod
     def from_dbus_dict(cls, raw: Mapping[str, Any]) -> PackageDetail:
@@ -403,6 +443,20 @@ class ResolvedTransaction:
     problem_strings: tuple[str, ...] = ()
 
 
+class PackageSource(StrEnum):
+    """Origen del paquete en el catálogo unificado."""
+
+    RPM = "rpm"
+    FLATPAK = "flatpak"
+
+
+class FlatpakScope(StrEnum):
+    """Ámbito de instalación Flatpak."""
+
+    SYSTEM = "system"
+    USER = "user"
+
+
 class PackageStatus(StrEnum):
     """Estado consolidado de un paquete (nombre + arquitectura) en el catálogo."""
 
@@ -421,6 +475,7 @@ class PendingAction(StrEnum):
     DOWNGRADE = "downgrade"
     DISTRO_SYNC = "distro_sync"
     INSTALL_LOCAL_RPM = "install_local_rpm"
+    INSTALL_LOCAL_FLATPAK = "install_local_flatpak"
 
 
 @dataclass(frozen=True, slots=True)
@@ -433,10 +488,18 @@ class QueuedChange:
     spec: str
     summary: str = ""
     local_path: str = ""
+    source: str = "rpm"
+    app_id: str = ""
+    branch: str = ""
+    remote: str = ""
+    installation: str = ""
+    entry_key: str = ""
+    install_size: int = 0
+    download_size: int = 0
 
     @property
     def key(self) -> tuple[str, str]:
-        return (self.local_path or self.name, self.arch)
+        return (self.entry_key or self.local_path or self.name, self.arch)
 
 
 @dataclass(frozen=True, slots=True)
@@ -464,7 +527,7 @@ class TransactionProgressEvent:
 
 @dataclass(frozen=True, slots=True)
 class CatalogEntry:
-    """Fila consolidada (name, arch) optimizada para la tabla virtualizada."""
+    """Fila consolidada (name/key, arch) optimizada para la tabla virtualizada."""
 
     name: str
     arch: str
@@ -480,10 +543,27 @@ class CatalogEntry:
     group: str = ""
     nevra: str = ""
     is_unneeded: bool = False
+    source: str = "rpm"
+    app_id: str = ""
+    branch: str = ""
+    installation: str = ""
+    is_runtime: bool = False
+    ref: str = ""
+    runtime: str = ""
+
+    @property
+    def is_flatpak(self) -> bool:
+        """Indica si la entrada proviene de Flatpak."""
+        return self.source == PackageSource.FLATPAK
 
     @property
     def key(self) -> tuple[str, str]:
-        """Identificador único (nombre, arquitectura) para multiarquitectura."""
+        """Identificador único (nombre/clave Flatpak, arquitectura) para la tabla y cola."""
+        if self.source == PackageSource.FLATPAK:
+            scope = self.installation or FlatpakScope.SYSTEM
+            remote = self.repo_id or self.from_repo_id
+            ident = self.app_id or self.name
+            return (f"flatpak:{scope}:{remote}:{ident}/{self.branch}", self.arch)
         return (self.name, self.arch)
 
     @property
@@ -503,6 +583,8 @@ class FilterCriteria:
     text: str = ""
     search_mode: str = "name_summary"  # name_summary | file | provides
     restricted_keys: frozenset[tuple[str, str]] | None = None
+    source: str = "all"  # all | rpm | flatpak
+    show_runtimes: bool = False
 
 
 _EVR_SEGMENT_RE = re.compile(r"~|\^|[0-9]+|[A-Za-z]+")
@@ -579,16 +661,36 @@ def aggregate_catalog_entries(
     packages: Sequence[PackageSummary],
     unneeded_nevras: set[str] | frozenset[str] | None = None,
 ) -> list[CatalogEntry]:
-    """Agrupa PackageSummary por (name, arch) calculando estado instalado/actualizable."""
+    """Agrupa PackageSummary RPM y Flatpak calculando estado instalado/actualizable."""
     unneeded = unneeded_nevras or frozenset()
-    grouped: dict[tuple[str, str], list[PackageSummary | None]] = {}
+    rpm_grouped: dict[tuple[str, str], list[PackageSummary | None]] = {}
+    flatpak_grouped: dict[tuple[str, str, str, str, str], list[PackageSummary | None]] = {}
     # [best_installed, best_available]
     for pkg in packages:
+        if pkg.source == PackageSource.FLATPAK:
+            scope = pkg.installation or str(FlatpakScope.SYSTEM)
+            remote = pkg.from_repo_id or pkg.repo_id
+            ident = pkg.app_id or pkg.name
+            fp_key = (scope, remote, ident, pkg.branch, pkg.arch)
+            slot = flatpak_grouped.get(fp_key)
+            if slot is None:
+                slot = [None, None]
+                flatpak_grouped[fp_key] = slot
+            if pkg.is_installed:
+                cur = slot[0]
+                if cur is None or (pkg.has_update and not cur.has_update) or compare_evr(pkg.evr, cur.evr) > 0:
+                    slot[0] = pkg
+            else:
+                cur = slot[1]
+                if cur is None or (pkg.has_update and not cur.has_update) or compare_evr(pkg.evr, cur.evr) > 0:
+                    slot[1] = pkg
+            continue
+
         key = (pkg.name, pkg.arch)
-        slot = grouped.get(key)
+        slot = rpm_grouped.get(key)
         if slot is None:
             slot = [None, None]
-            grouped[key] = slot
+            rpm_grouped[key] = slot
         if pkg.is_installed:
             cur = slot[0]
             if cur is None or compare_evr(pkg.evr, cur.evr) > 0:
@@ -599,7 +701,7 @@ def aggregate_catalog_entries(
                 slot[1] = pkg
 
     entries: list[CatalogEntry] = []
-    for (name, arch), (inst, avail) in grouped.items():
+    for (name, arch), (inst, avail) in rpm_grouped.items():
         if inst is not None and avail is not None:
             is_up = compare_evr(avail.evr, inst.evr) > 0
             status = PackageStatus.UPGRADABLE if is_up else PackageStatus.INSTALLED
@@ -659,6 +761,106 @@ def aggregate_catalog_entries(
                     group=avail.group,
                     nevra=avail.nevra,
                     is_unneeded=False,
+                )
+            )
+
+    for (scope, remote, ident, branch, arch), (inst, avail) in flatpak_grouped.items():
+        primary = inst or avail
+        if primary is None:
+            continue
+        is_runtime = bool((inst and inst.is_runtime) or (avail and avail.is_runtime))
+        reason = "runtime" if is_runtime else "user"
+        ref = (inst.ref if inst and inst.ref else "") or (avail.ref if avail and avail.ref else "")
+        runtime = (inst.runtime if inst and inst.runtime else "") or (avail.runtime if avail and avail.runtime else "")
+        name = (inst.name if inst and inst.name else "") or (avail.name if avail and avail.name else ident)
+        summary = (avail.summary if avail and avail.summary else "") or (inst.summary if inst else "")
+
+        if inst is not None and avail is not None:
+            is_up = bool(
+                avail.has_update
+                or inst.has_update
+                or (bool(avail.evr) and bool(inst.evr) and compare_evr(avail.evr, inst.evr) > 0)
+            )
+            status = PackageStatus.UPGRADABLE if is_up else PackageStatus.INSTALLED
+            repo_id = avail.repo_id or inst.from_repo_id or inst.repo_id or remote
+            from_repo_id = inst.from_repo_id or inst.repo_id or remote
+            entries.append(
+                CatalogEntry(
+                    name=name,
+                    arch=arch,
+                    installed_evr=inst.evr,
+                    available_evr=avail.evr,
+                    status=status,
+                    repo_id=repo_id,
+                    from_repo_id=from_repo_id,
+                    install_size=avail.install_size if (is_up and avail.install_size) else inst.install_size,
+                    download_size=avail.download_size if is_up else 0,
+                    summary=summary,
+                    reason=reason,
+                    group="",
+                    nevra=ref or ident,
+                    is_unneeded=False,
+                    source=str(PackageSource.FLATPAK),
+                    app_id=ident,
+                    branch=branch,
+                    installation=scope,
+                    is_runtime=is_runtime,
+                    ref=ref,
+                    runtime=runtime,
+                )
+            )
+        elif inst is not None:
+            status = PackageStatus.UPGRADABLE if inst.has_update else PackageStatus.INSTALLED
+            repo_id = inst.from_repo_id or inst.repo_id or remote
+            entries.append(
+                CatalogEntry(
+                    name=name,
+                    arch=arch,
+                    installed_evr=inst.evr,
+                    available_evr=inst.evr if inst.has_update else "",
+                    status=status,
+                    repo_id=repo_id,
+                    from_repo_id=repo_id,
+                    install_size=inst.install_size,
+                    download_size=inst.download_size if inst.has_update else 0,
+                    summary=summary,
+                    reason=reason,
+                    group="",
+                    nevra=ref or ident,
+                    is_unneeded=False,
+                    source=str(PackageSource.FLATPAK),
+                    app_id=ident,
+                    branch=branch,
+                    installation=scope,
+                    is_runtime=is_runtime,
+                    ref=ref,
+                    runtime=runtime,
+                )
+            )
+        elif avail is not None:
+            entries.append(
+                CatalogEntry(
+                    name=name,
+                    arch=arch,
+                    installed_evr="",
+                    available_evr=avail.evr,
+                    status=PackageStatus.AVAILABLE,
+                    repo_id=avail.repo_id or remote,
+                    from_repo_id="",
+                    install_size=avail.install_size,
+                    download_size=avail.download_size,
+                    summary=summary,
+                    reason=reason,
+                    group="",
+                    nevra=ref or ident,
+                    is_unneeded=False,
+                    source=str(PackageSource.FLATPAK),
+                    app_id=ident,
+                    branch=branch,
+                    installation=scope,
+                    is_runtime=is_runtime,
+                    ref=ref,
+                    runtime=runtime,
                 )
             )
     return entries

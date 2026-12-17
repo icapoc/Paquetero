@@ -10,14 +10,20 @@ from typing import Any
 
 from paquetero.backend.cli_adapter import CoprRepoEntry, VersionlockEntry
 from paquetero.backend.dbus_backend import parse_rpm_filename
+from paquetero.backend.flatpak_adapter import FlatpakCliAdapter
 from paquetero.models.entities import (
     AdvisoryInfo,
+    FlatpakRemoteInfo,
+    FlatpakScope,
     GpgKeyRequest,
     GroupInfo,
     HistoryTransaction,
     OfflineStatus,
     PackageDetail,
+    PackageSource,
     PackageSummary,
+    PendingAction,
+    QueuedChange,
     RepoInfo,
     ResolvedItem,
     ResolvedTransaction,
@@ -614,6 +620,10 @@ class MockBackend:
         self._imported_gpg_repos: set[str] = {"fedora", "updates"}
         self._gpg_event: asyncio.Event | None = None
         self._gpg_confirmed = False
+        self._flatpak_remotes: list[FlatpakRemoteInfo] = []
+        self._flatpak_summaries: list[PackageSummary] = []
+        self._flatpak_details_by_key: dict[tuple[str, str, str, str], PackageDetail] = {}
+        self._flatpak_cancel_requested = False
         self._build_dataset()
 
     def _build_dataset(self) -> None:
@@ -929,6 +939,8 @@ class MockBackend:
                 recommends=seed.recommends,
                 suggests=seed.suggests,
             )
+
+        self._build_flatpak_dataset()
 
         unique_curated = len({(s.name, s.arch) for s in self._summaries})
         if self._scale_count > unique_curated:
@@ -1803,3 +1815,570 @@ class MockBackend:
         if changed == 0:
             return False, "No matching installed packages found."
         return True, f"Reason updated to '{reason}' on {changed} package(s)."
+
+    # --- Soporte Flatpak simulado ---
+
+    def _build_flatpak_dataset(self) -> None:
+        self._flatpak_remotes = [
+            FlatpakRemoteInfo(
+                name="flathub",
+                title="Flathub",
+                url="https://dl.flathub.org/repo/",
+                scope=str(FlatpakScope.SYSTEM),
+                enabled=True,
+                priority=1,
+                options=("system",),
+            ),
+            FlatpakRemoteInfo(
+                name="fedora",
+                title="Fedora Flatpaks",
+                url="oci+https://registry.fedoraproject.org",
+                scope=str(FlatpakScope.SYSTEM),
+                enabled=True,
+                priority=1,
+                options=("system", "oci"),
+                is_oci=True,
+            ),
+            FlatpakRemoteInfo(
+                name="flathub-beta",
+                title="Flathub Beta",
+                url="https://flathub.org/beta-repo/",
+                scope=str(FlatpakScope.USER),
+                enabled=False,
+                priority=1,
+                options=("user", "disabled"),
+            ),
+        ]
+
+        @dataclass(frozen=True)
+        class _FpSeed:
+            name: str
+            app_id: str
+            summary: str
+            description: str
+            remote: str
+            scope: str
+            branch: str
+            installed_ver: str | None
+            available_ver: str | None
+            runtime: str
+            sdk: str
+            license_str: str
+            install_size: int
+            download_size: int
+            is_runtime: bool = False
+            permissions: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+        seeds = (
+            _FpSeed(
+                name="Blender",
+                app_id="org.blender.Blender",
+                summary="Suite de creación 3D libre y de código abierto",
+                description="Modelado 3D, esculpido, animación, simulación, renderizado Cycles/EEVEE y edición de vídeo.",
+                remote="flathub",
+                scope="system",
+                branch="stable",
+                installed_ver="5.2.0",
+                available_ver="5.3.0",
+                runtime="org.freedesktop.Platform/x86_64/25.08",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="GPL-3.0-or-later",
+                install_size=1_250_000_000,
+                download_size=412_000_000,
+                permissions=(
+                    ("shared", ("ipc", "network")),
+                    ("sockets", ("fallback-x11", "pulseaudio", "wayland")),
+                    ("devices", ("dri",)),
+                    ("filesystems", ("host",)),
+                ),
+            ),
+            _FpSeed(
+                name="Bitwarden",
+                app_id="com.bitwarden.desktop",
+                summary="Gestor de contraseñas seguro y multiplataforma",
+                description="Almacena de forma cifrada contraseñas, claves de paso y notas seguras sincronizadas.",
+                remote="flathub",
+                scope="system",
+                branch="stable",
+                installed_ver="2026.11.1",
+                available_ver="2026.11.1",
+                runtime="org.freedesktop.Platform/x86_64/25.08",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="GPL-3.0-only",
+                install_size=556_900_000,
+                download_size=148_000_000,
+                permissions=(
+                    ("shared", ("network", "ipc")),
+                    ("sockets", ("x11", "wayland", "pulseaudio")),
+                    ("devices", ("dri",)),
+                ),
+            ),
+            _FpSeed(
+                name="Obsidian",
+                app_id="md.obsidian.Obsidian",
+                summary="Base de conocimiento en Markdown y notas enlazadas",
+                description="Organiza notas locales en Markdown con grafo de enlaces, complementos y vistas canvas.",
+                remote="flathub",
+                scope="user",
+                branch="stable",
+                installed_ver="1.8.9",
+                available_ver="1.8.9",
+                runtime="org.freedesktop.Platform/x86_64/25.08",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="LicenseRef-proprietary",
+                install_size=420_000_000,
+                download_size=135_000_000,
+                permissions=(
+                    ("shared", ("network", "ipc")),
+                    ("sockets", ("x11", "wayland")),
+                    ("filesystems", ("home",)),
+                ),
+            ),
+            _FpSeed(
+                name="OBS Studio",
+                app_id="com.obsproject.Studio",
+                summary="Grabación de pantalla y transmisión en vivo",
+                description="Captura vídeo de alta calidad con escenas, mezclador de audio y aceleración por GPU.",
+                remote="flathub",
+                scope="system",
+                branch="stable",
+                installed_ver=None,
+                available_ver="31.0.2",
+                runtime="org.kde.Platform/x86_64/6.9",
+                sdk="org.kde.Sdk/x86_64/6.9",
+                license_str="GPL-2.0-or-later",
+                install_size=395_000_000,
+                download_size=128_000_000,
+                permissions=(
+                    ("shared", ("network", "ipc")),
+                    ("sockets", ("x11", "wayland", "pulseaudio")),
+                    ("devices", ("all",)),
+                    ("filesystems", ("xdg-videos",)),
+                ),
+            ),
+            _FpSeed(
+                name="Inkscape",
+                app_id="org.inkscape.Inkscape",
+                summary="Editor profesional de gráficos vectoriales SVG",
+                description="Ilustración vectorial con curvas Bézier, texto, filtros SVG y exportación precisa.",
+                remote="flathub",
+                scope="system",
+                branch="stable",
+                installed_ver=None,
+                available_ver="1.4.0",
+                runtime="org.freedesktop.Platform/x86_64/25.08",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="GPL-2.0-or-later",
+                install_size=310_000_000,
+                download_size=98_000_000,
+                permissions=(
+                    ("shared", ("ipc",)),
+                    ("sockets", ("x11", "wayland")),
+                    ("filesystems", ("xdg-documents", "xdg-pictures")),
+                ),
+            ),
+            _FpSeed(
+                name="Audacity",
+                app_id="org.audacityteam.Audacity",
+                summary="Editor y grabador multipista de audio digital",
+                description="Edición de ondas de audio, efectos LADSPA/VST3 y exportación en FLAC, MP3 y Ogg.",
+                remote="fedora",
+                scope="system",
+                branch="stable",
+                installed_ver="3.7.8",
+                available_ver="3.7.9",
+                runtime="org.freedesktop.Platform/x86_64/25.08",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="GPL-3.0-or-later",
+                install_size=76_000_000,
+                download_size=26_400_000,
+                permissions=(
+                    ("shared", ("ipc",)),
+                    ("sockets", ("fallback-x11", "wayland", "pulseaudio")),
+                    ("filesystems", ("xdg-music",)),
+                ),
+            ),
+            _FpSeed(
+                name="Spotify",
+                app_id="com.spotify.Client",
+                summary="Reproductor de música y pódcast en streaming",
+                description="Cliente oficial de escritorio para reproducir catálogos de música y listas locales.",
+                remote="flathub",
+                scope="system",
+                branch="stable",
+                installed_ver=None,
+                available_ver="1.2.56",
+                runtime="org.freedesktop.Platform/x86_64/25.08",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="LicenseRef-proprietary",
+                install_size=360_000_000,
+                download_size=118_000_000,
+                permissions=(
+                    ("shared", ("network", "ipc")),
+                    ("sockets", ("x11", "wayland", "pulseaudio")),
+                    ("filesystems", ("xdg-music:ro",)),
+                ),
+            ),
+            _FpSeed(
+                name="Freedesktop Platform",
+                app_id="org.freedesktop.Platform",
+                summary="Entorno de ejecución compartido Freedesktop 25.08",
+                description="Runtime base con bibliotecas GLib, Mesa, Wayland, GTK y códecs multimedia.",
+                remote="flathub",
+                scope="system",
+                branch="25.08",
+                installed_ver="25.08.3",
+                available_ver="25.08.3",
+                runtime="",
+                sdk="org.freedesktop.Sdk/x86_64/25.08",
+                license_str="MIT",
+                install_size=740_000_000,
+                download_size=210_000_000,
+                is_runtime=True,
+                permissions=(),
+            ),
+            _FpSeed(
+                name="KDE Application Platform",
+                app_id="org.kde.Platform",
+                summary="Entorno de ejecución compartido KDE Frameworks y Qt 6",
+                description="Runtime compartido para aplicaciones Qt 6 y KDE Frameworks sobre Flatpak.",
+                remote="flathub",
+                scope="system",
+                branch="6.9",
+                installed_ver="6.9",
+                available_ver="6.9",
+                runtime="",
+                sdk="org.kde.Sdk/x86_64/6.9",
+                license_str="LGPL-2.1-or-later",
+                install_size=920_000_000,
+                download_size=280_000_000,
+                is_runtime=True,
+                permissions=(),
+            ),
+        )
+
+        self._flatpak_summaries.clear()
+        self._flatpak_details_by_key.clear()
+
+        for seed in seeds:
+            ref_prefix = "runtime" if seed.is_runtime else "app"
+            ref = f"{ref_prefix}/{seed.app_id}/x86_64/{seed.branch}"
+            if seed.installed_ver:
+                has_up = bool(seed.available_ver and compare_evr(seed.available_ver, seed.installed_ver) > 0)
+                self._flatpak_summaries.append(
+                    PackageSummary(
+                        name=seed.name,
+                        version=seed.installed_ver,
+                        evr=seed.installed_ver,
+                        arch="x86_64",
+                        nevra=ref,
+                        repo_id=seed.remote,
+                        from_repo_id=seed.remote,
+                        is_installed=True,
+                        install_size=seed.install_size,
+                        download_size=0,
+                        summary=seed.summary,
+                        reason="runtime" if seed.is_runtime else "user",
+                        source=str(PackageSource.FLATPAK),
+                        app_id=seed.app_id,
+                        branch=seed.branch,
+                        installation=seed.scope,
+                        is_runtime=seed.is_runtime,
+                        ref=ref,
+                        runtime=seed.runtime,
+                        has_update=has_up,
+                    )
+                )
+            if seed.available_ver:
+                has_up = bool(seed.installed_ver and compare_evr(seed.available_ver, seed.installed_ver) > 0)
+                self._flatpak_summaries.append(
+                    PackageSummary(
+                        name=seed.name,
+                        version=seed.available_ver,
+                        evr=seed.available_ver,
+                        arch="x86_64",
+                        nevra=ref,
+                        repo_id=seed.remote,
+                        from_repo_id="",
+                        is_installed=False,
+                        install_size=seed.install_size,
+                        download_size=seed.download_size,
+                        summary=seed.summary,
+                        reason="runtime" if seed.is_runtime else "user",
+                        source=str(PackageSource.FLATPAK),
+                        app_id=seed.app_id,
+                        branch=seed.branch,
+                        installation=seed.scope,
+                        is_runtime=seed.is_runtime,
+                        ref=ref,
+                        runtime=seed.runtime,
+                        has_update=has_up,
+                    )
+                )
+
+            reqs: tuple[str, ...] = tuple(r for r in (seed.runtime, seed.sdk) if r)
+            active_ver = seed.installed_ver or seed.available_ver or seed.branch
+            perms_dict = {k: v for k, v in seed.permissions}
+            self._flatpak_details_by_key[(seed.app_id, seed.branch, seed.remote, seed.scope)] = PackageDetail(
+                name=seed.name,
+                version=active_ver,
+                evr=active_ver,
+                arch="x86_64",
+                nevra=ref,
+                repo_id=seed.remote,
+                from_repo_id=seed.remote if seed.installed_ver else "",
+                is_installed=bool(seed.installed_ver),
+                install_size=seed.install_size,
+                download_size=seed.download_size,
+                summary=seed.summary,
+                reason="runtime" if seed.is_runtime else "user",
+                description=seed.description,
+                license=seed.license_str,
+                requires=reqs,
+                source=str(PackageSource.FLATPAK),
+                app_id=seed.app_id,
+                branch=seed.branch,
+                installation=seed.scope,
+                is_runtime=seed.is_runtime,
+                ref=ref,
+                runtime=seed.runtime,
+                sdk=seed.sdk,
+                commit="3e510e35073011eaf3266b8eb7f88363df9e7630",
+                parent_commit="f97247d9e87dca0bc28c6a01e51cd6425cf8b21c",
+                collection="org.flathub.Stable" if seed.remote == "flathub" else "",
+                permissions=perms_dict,
+            )
+
+    async def list_flatpak_packages(self) -> list[PackageSummary]:
+        if self._latency_s:
+            await asyncio.sleep(self._latency_s)
+        enabled_remotes = {(r.name, r.scope) for r in self._flatpak_remotes if r.enabled}
+        return [
+            p
+            for p in self._flatpak_summaries
+            if p.is_installed or (p.repo_id, p.installation or str(FlatpakScope.SYSTEM)) in enabled_remotes
+        ]
+
+    async def get_flatpak_detail(
+        self,
+        app_id: str,
+        *,
+        arch: str = "",
+        branch: str = "",
+        remote: str = "",
+        installation: str = "system",
+        is_installed: bool = True,
+    ) -> PackageDetail | None:
+        if self._latency_s:
+            await asyncio.sleep(self._latency_s)
+        exact = self._flatpak_details_by_key.get((app_id, branch, remote, installation))
+        if exact is not None:
+            return exact
+        for (aid, br, _rem, _sc), detail in self._flatpak_details_by_key.items():
+            if aid == app_id and (not branch or br == branch):
+                return detail
+        return None
+
+    async def list_flatpak_remotes(self) -> list[FlatpakRemoteInfo]:
+        return list(self._flatpak_remotes)
+
+    async def add_flatpak_remote(
+        self,
+        name: str,
+        url: str,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        clean_name = name.strip()
+        clean_url = url.strip()
+        if not clean_name or not clean_url:
+            return False, "Remote name and URL are required."
+        norm_scope = str(FlatpakScope.USER) if scope == FlatpakScope.USER else str(FlatpakScope.SYSTEM)
+        if any(r.name == clean_name and r.scope == norm_scope for r in self._flatpak_remotes):
+            return True, f"Flatpak remote '{clean_name}' ({norm_scope}) already exists."
+        self._flatpak_remotes.append(
+            FlatpakRemoteInfo(
+                name=clean_name,
+                title=clean_name.capitalize(),
+                url=clean_url,
+                scope=norm_scope,
+                enabled=True,
+                priority=1,
+                options=(norm_scope,),
+            )
+        )
+        return True, f"Flatpak remote '{clean_name}' ({norm_scope}) added."
+
+    async def set_flatpak_remote_enabled(
+        self,
+        name: str,
+        enabled: bool,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        norm_scope = str(FlatpakScope.USER) if scope == FlatpakScope.USER else str(FlatpakScope.SYSTEM)
+        found = False
+        updated: list[FlatpakRemoteInfo] = []
+        for rem in self._flatpak_remotes:
+            if rem.name == name and rem.scope == norm_scope:
+                updated.append(replace(rem, enabled=enabled))
+                found = True
+            else:
+                updated.append(rem)
+        if not found:
+            return False, f"Unknown Flatpak remote: {name} ({norm_scope})"
+        self._flatpak_remotes = updated
+        return True, f"Flatpak remote '{name}' {'enabled' if enabled else 'disabled'}."
+
+    async def remove_flatpak_remote(
+        self,
+        name: str,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        norm_scope = str(FlatpakScope.USER) if scope == FlatpakScope.USER else str(FlatpakScope.SYSTEM)
+        before = len(self._flatpak_remotes)
+        self._flatpak_remotes = [
+            r for r in self._flatpak_remotes if not (r.name == name and r.scope == norm_scope)
+        ]
+        if len(self._flatpak_remotes) == before:
+            return False, f"Unknown Flatpak remote: {name} ({norm_scope})"
+        return True, f"Flatpak remote '{name}' ({norm_scope}) removed."
+
+    async def inspect_local_flatpak(self, path: str) -> PackageSummary:
+        return FlatpakCliAdapter.inspect_local_file(path)
+
+    async def execute_flatpak_changes(
+        self,
+        changes: Sequence[QueuedChange],
+        *,
+        default_scope: str = "system",
+        on_progress: Callable[[TransactionProgressEvent], None] | None = None,
+    ) -> tuple[bool, str]:
+        if not changes:
+            return True, ""
+        self._flatpak_cancel_requested = False
+
+        def _emit(event: TransactionProgressEvent) -> None:
+            if on_progress is not None:
+                on_progress(event)
+
+        total = len(changes)
+        for idx, ch in enumerate(changes, start=1):
+            if self._flatpak_cancel_requested:
+                _emit(TransactionProgressEvent("cancelled", "Flatpak operation canceled.", 0, "", False))
+                return False, "Flatpak operation canceled by user."
+
+            pct = int(idx * 100 / max(1, total))
+            label = ch.app_id or ch.name
+            _emit(
+                TransactionProgressEvent(
+                    "transaction",
+                    f"Flatpak {ch.action.value}: {label} ({idx}/{total}) {pct}%",
+                    pct,
+                    label,
+                    True,
+                )
+            )
+            await asyncio.sleep(self._latency_s or 0.01)
+            if self._flatpak_cancel_requested:
+                _emit(TransactionProgressEvent("cancelled", "Flatpak operation canceled.", 0, "", False))
+                return False, "Flatpak operation canceled by user."
+
+            scope = ch.installation or default_scope or str(FlatpakScope.SYSTEM)
+            target_id = ch.app_id or ch.name
+            if ch.action == PendingAction.REMOVE:
+                self._flatpak_summaries = [
+                    p
+                    for p in self._flatpak_summaries
+                    if not (
+                        p.is_installed
+                        and (p.app_id == target_id or p.name == target_id)
+                        and (not ch.branch or p.branch == ch.branch)
+                        and (not ch.installation or p.installation == ch.installation)
+                    )
+                ]
+            elif ch.action in {PendingAction.INSTALL, PendingAction.UPGRADE, PendingAction.REINSTALL}:
+                avail = next(
+                    (
+                        p
+                        for p in self._flatpak_summaries
+                        if not p.is_installed
+                        and (p.app_id == target_id or p.name == target_id)
+                        and (not ch.branch or p.branch == ch.branch)
+                    ),
+                    None,
+                )
+                self._flatpak_summaries = [
+                    p
+                    for p in self._flatpak_summaries
+                    if not (
+                        p.is_installed
+                        and (p.app_id == target_id or p.name == target_id)
+                        and (not ch.branch or p.branch == ch.branch)
+                    )
+                ]
+                if avail is not None:
+                    self._flatpak_summaries.append(
+                        replace(
+                            avail,
+                            is_installed=True,
+                            from_repo_id=avail.repo_id,
+                            installation=scope,
+                            download_size=0,
+                            has_update=False,
+                        )
+                    )
+                    # Also clear has_update on avail
+                    self._flatpak_summaries = [
+                        replace(p, has_update=False) if p is avail else p
+                        for p in self._flatpak_summaries
+                    ]
+                    old_detail = self._flatpak_details_by_key.get((avail.app_id, avail.branch, avail.repo_id, avail.installation))
+                    if old_detail is not None:
+                        self._flatpak_details_by_key[(avail.app_id, avail.branch, avail.repo_id, scope)] = replace(
+                            old_detail,
+                            is_installed=True,
+                            installation=scope,
+                            evr=avail.evr,
+                            version=avail.version,
+                        )
+            elif ch.action == PendingAction.INSTALL_LOCAL_FLATPAK:
+                local_pkg = FlatpakCliAdapter.inspect_local_file(ch.local_path or ch.spec)
+                self._flatpak_summaries = [
+                    p
+                    for p in self._flatpak_summaries
+                    if not (p.is_installed and p.app_id == local_pkg.app_id)
+                ]
+                self._flatpak_summaries.append(
+                    replace(
+                        local_pkg,
+                        is_installed=True,
+                        installation=scope,
+                        from_repo_id=local_pkg.repo_id,
+                    )
+                )
+                self._flatpak_details_by_key[(local_pkg.app_id, local_pkg.branch, local_pkg.repo_id, scope)] = PackageDetail(
+                    name=local_pkg.name,
+                    version=local_pkg.evr,
+                    evr=local_pkg.evr,
+                    arch=local_pkg.arch,
+                    nevra=local_pkg.nevra,
+                    repo_id=local_pkg.repo_id,
+                    from_repo_id=local_pkg.repo_id,
+                    is_installed=True,
+                    install_size=local_pkg.install_size,
+                    summary=local_pkg.summary,
+                    description=local_pkg.summary,
+                    source=str(PackageSource.FLATPAK),
+                    app_id=local_pkg.app_id,
+                    branch=local_pkg.branch,
+                    installation=scope,
+                    ref=local_pkg.ref,
+                )
+
+        return True, "Flatpak operations completed successfully."
+
+    async def cancel_flatpak_transaction(self) -> tuple[bool, str]:
+        self._flatpak_cancel_requested = True
+        return True, "Flatpak operation cancellation requested."

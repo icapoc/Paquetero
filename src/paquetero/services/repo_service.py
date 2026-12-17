@@ -9,7 +9,7 @@ from PySide6 import QtCore
 from paquetero.backend.async_bridge import AsyncQtBridge
 from paquetero.backend.cli_adapter import CoprRepoEntry
 from paquetero.backend.protocol import PackageBackend
-from paquetero.models.entities import RepoInfo
+from paquetero.models.entities import FlatpakRemoteInfo, RepoInfo
 from paquetero.services.command_preview import CommandPreviewService
 
 
@@ -17,6 +17,7 @@ class RepoService(QtCore.QObject):
     """Orquesta consulta y gestión de repositorios RPM, caché y COPR."""
 
     repos_loaded = QtCore.Signal(object, object)  # list[RepoInfo], list[CoprRepoEntry]
+    flatpak_remotes_loaded = QtCore.Signal(object)  # list[FlatpakRemoteInfo]
     operation_finished = QtCore.Signal(bool, str)
     log_emitted = QtCore.Signal(str, str)
     error_occurred = QtCore.Signal(str)
@@ -32,30 +33,95 @@ class RepoService(QtCore.QObject):
         self._backend = backend
 
     def load_all(self) -> None:
-        """Carga repositorios RPM y entradas COPR."""
-        cmd = "dnf5 repo list --all && dnf5 copr list"
-        self.log_emitted.emit("Querying RPM and COPR repositories...", cmd)
+        """Carga repositorios RPM, entradas COPR y remotos Flatpak."""
+        cmd = "dnf5 repo list --all && dnf5 copr list && flatpak remotes --show-disabled"
+        self.log_emitted.emit("Querying RPM, COPR, and Flatpak repositories...", cmd)
 
-        async def _work() -> tuple[list[RepoInfo], list[CoprRepoEntry]]:
+        async def _work() -> tuple[list[RepoInfo], list[CoprRepoEntry], list[FlatpakRemoteInfo]]:
             await self._backend.connect()
-            repos, coprs = await asyncio.gather(
+            repos, coprs, fp_remotes = await asyncio.gather(
                 self._backend.list_repos(enable_disable="all"),
                 self._backend.list_copr_repos(),
+                self._backend.list_flatpak_remotes(),
             )
-            return repos, coprs
+            return repos, coprs, fp_remotes
 
-        def _on_success(payload: tuple[list[RepoInfo], list[CoprRepoEntry]]) -> None:
-            repos, coprs = payload
+        def _on_success(
+            payload: tuple[list[RepoInfo], list[CoprRepoEntry], list[FlatpakRemoteInfo]]
+        ) -> None:
+            repos, coprs, fp_remotes = payload
             self.log_emitted.emit(
-                f"Repositories loaded: {len(repos)} RPM, {len(coprs)} COPR.",
+                f"Repositories loaded: {len(repos)} RPM, {len(coprs)} COPR, {len(fp_remotes)} Flatpak remotes.",
                 cmd,
             )
+            self.flatpak_remotes_loaded.emit(fp_remotes)
             self.repos_loaded.emit(repos, coprs)
 
         def _on_error(exc: BaseException) -> None:
             msg = f"Failed to list repositories: {exc}"
             self.log_emitted.emit(msg, cmd)
             self.error_occurred.emit(msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def add_flatpak_remote(self, name: str, url: str, *, scope: str = "system") -> None:
+        """Agrega un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_add(name, url, scope=scope)
+        self.log_emitted.emit(f"Adding Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.add_flatpak_remote(name, url, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to add Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def toggle_flatpak_remote(self, name: str, enabled: bool, *, scope: str = "system") -> None:
+        """Habilita o deshabilita un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_toggle(name, enabled, scope=scope)
+        verb = "Enabling" if enabled else "Disabling"
+        self.log_emitted.emit(f"{verb} Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.set_flatpak_remote_enabled(name, enabled, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to modify Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def remove_flatpak_remote(self, name: str, *, scope: str = "system") -> None:
+        """Elimina un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_remove(name, scope=scope)
+        self.log_emitted.emit(f"Removing Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.remove_flatpak_remote(name, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to remove Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
 
         self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
 
@@ -76,6 +142,67 @@ class RepoService(QtCore.QObject):
 
         def _on_error(exc: BaseException) -> None:
             msg = f"Failed to modify repository '{repo_id}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def add_flatpak_remote(self, name: str, url: str, *, scope: str = "system") -> None:
+        """Agrega un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_add(name, url, scope=scope)
+        self.log_emitted.emit(f"Adding Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.add_flatpak_remote(name, url, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to add Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def toggle_flatpak_remote(self, name: str, enabled: bool, *, scope: str = "system") -> None:
+        """Habilita o deshabilita un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_toggle(name, enabled, scope=scope)
+        verb = "Enabling" if enabled else "Disabling"
+        self.log_emitted.emit(f"{verb} Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.set_flatpak_remote_enabled(name, enabled, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to modify Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def remove_flatpak_remote(self, name: str, *, scope: str = "system") -> None:
+        """Elimina un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_remove(name, scope=scope)
+        self.log_emitted.emit(f"Removing Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.remove_flatpak_remote(name, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to remove Flatpak remote '{name}': {exc}"
             self.log_emitted.emit(msg, cmd)
             self.operation_finished.emit(False, msg)
 
@@ -108,6 +235,67 @@ class RepoService(QtCore.QObject):
 
         self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
 
+    def add_flatpak_remote(self, name: str, url: str, *, scope: str = "system") -> None:
+        """Agrega un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_add(name, url, scope=scope)
+        self.log_emitted.emit(f"Adding Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.add_flatpak_remote(name, url, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to add Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def toggle_flatpak_remote(self, name: str, enabled: bool, *, scope: str = "system") -> None:
+        """Habilita o deshabilita un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_toggle(name, enabled, scope=scope)
+        verb = "Enabling" if enabled else "Disabling"
+        self.log_emitted.emit(f"{verb} Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.set_flatpak_remote_enabled(name, enabled, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to modify Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def remove_flatpak_remote(self, name: str, *, scope: str = "system") -> None:
+        """Elimina un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_remove(name, scope=scope)
+        self.log_emitted.emit(f"Removing Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.remove_flatpak_remote(name, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to remove Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
     def copr_action(self, action: str, project: str, *, hub: str | None = None) -> None:
         """Ejecuta enable, disable o remove sobre un repositorio COPR."""
         cmd = CommandPreviewService.copr_action(action, project, hub=hub)
@@ -124,6 +312,67 @@ class RepoService(QtCore.QObject):
 
         def _on_error(exc: BaseException) -> None:
             msg = f"COPR error ({project}): {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def add_flatpak_remote(self, name: str, url: str, *, scope: str = "system") -> None:
+        """Agrega un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_add(name, url, scope=scope)
+        self.log_emitted.emit(f"Adding Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.add_flatpak_remote(name, url, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to add Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def toggle_flatpak_remote(self, name: str, enabled: bool, *, scope: str = "system") -> None:
+        """Habilita o deshabilita un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_toggle(name, enabled, scope=scope)
+        verb = "Enabling" if enabled else "Disabling"
+        self.log_emitted.emit(f"{verb} Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.set_flatpak_remote_enabled(name, enabled, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to modify Flatpak remote '{name}': {exc}"
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(False, msg)
+
+        self._bridge.submit(_work(), on_success=_on_success, on_error=_on_error)
+
+    def remove_flatpak_remote(self, name: str, *, scope: str = "system") -> None:
+        """Elimina un repositorio remoto Flatpak."""
+        cmd = CommandPreviewService.flatpak_remote_remove(name, scope=scope)
+        self.log_emitted.emit(f"Removing Flatpak remote '{name}' ({scope})...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.remove_flatpak_remote(name, scope=scope)
+
+        def _on_success(res: tuple[bool, str]) -> None:
+            ok, msg = res
+            self.log_emitted.emit(msg, cmd)
+            self.operation_finished.emit(bool(ok), msg)
+
+        def _on_error(exc: BaseException) -> None:
+            msg = f"Failed to remove Flatpak remote '{name}': {exc}"
             self.log_emitted.emit(msg, cmd)
             self.operation_finished.emit(False, msg)
 

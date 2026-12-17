@@ -119,7 +119,8 @@ class TransactionReviewDialog(QtWidgets.QDialog):
 
         # Equivalent command
         cmd_row = QtWidgets.QHBoxLayout()
-        cmd_row.addWidget(QtWidgets.QLabel(_tr("dnf5 command:")))
+        self._cmd_label = QtWidgets.QLabel(_tr("dnf5 command:"))
+        cmd_row.addWidget(self._cmd_label)
         self._cmd_edit = QtWidgets.QLineEdit()
         self._cmd_edit.setReadOnly(True)
         self._cmd_edit.setFont(QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont))
@@ -188,6 +189,17 @@ class TransactionReviewDialog(QtWidgets.QDialog):
         else:
             self._problem_box.setVisible(False)
 
+        has_rpm = any(item.object_type != "Flatpak" for item in resolved.items)
+        self._allow_erasing_cb.setVisible(has_rpm)
+        self._allow_erasing_cb.setEnabled(has_rpm)
+        self._offline_cb.setVisible(has_rpm)
+        self._offline_cb.setEnabled(has_rpm)
+        if not has_rpm:
+            self._offline_cb.setChecked(False)
+            self._cmd_label.setText(_tr("Command:"))
+        else:
+            self._cmd_label.setText(_tr("dnf5 command:"))
+
         self._tree.clear()
         grouped: dict[str, list[ResolvedItem]] = {}
         dl_bytes = 0
@@ -217,11 +229,19 @@ class TransactionReviewDialog(QtWidgets.QDialog):
                     gid = str(pkg.get("groupid", ""))
                     gname = str(pkg.get("name", ""))
                     name = f"@{gid} ({gname})" if gname else f"@{gid}"
+                    repo = str(pkg.get("repo_id") or pkg.get("from_repo_id") or "")
+                elif item.object_type == "Flatpak":
+                    pname = str(pkg.get("name") or "")
+                    app_id = str(pkg.get("app_id") or "")
+                    name = f"{pname} ({app_id})" if app_id and app_id != pname else (pname or app_id)
+                    remote = str(pkg.get("repo_id") or "")
+                    scope = str(pkg.get("installation") or "system")
+                    repo = f"{remote} (Flatpak · {scope})" if remote else f"Flatpak · {scope}"
                 else:
                     name = str(pkg.get("name") or pkg.get("groupid") or "")
+                    repo = str(pkg.get("repo_id") or pkg.get("from_repo_id") or "")
                 evr = str(pkg.get("evr", ""))
                 arch = str(pkg.get("arch", "")) or ("group" if item.object_type == "Group" else "")
-                repo = str(pkg.get("repo_id") or pkg.get("from_repo_id") or "")
                 reason = (
                     _tr("Dragged dependency")
                     if item.reason == "dependency"

@@ -17,11 +17,12 @@ class PreferencesDialog(QtWidgets.QDialog):
     def __init__(
         self,
         current_theme: str = "system",
+        current_flatpak_scope: str = "system",
         parent: QtWidgets.QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(_tr("Preferences"))
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(460)
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.setSpacing(14)
@@ -73,6 +74,32 @@ class PreferencesDialog(QtWidgets.QDialog):
         box_layout.addWidget(hint_lbl)
         layout.addWidget(appearance_box)
 
+        flatpak_box = QtWidgets.QGroupBox(_tr("Flatpak"))
+        fp_layout = QtWidgets.QVBoxLayout(flatpak_box)
+        fp_layout.setSpacing(8)
+        fp_desc = QtWidgets.QLabel(
+            _tr("Default installation scope when queuing Flatpak apps or .flatpakref files:")
+        )
+        fp_desc.setWordWrap(True)
+        fp_layout.addWidget(fp_desc)
+
+        self._fp_system_radio = QtWidgets.QRadioButton(
+            _tr("System-wide (--system) — shared across all users")
+        )
+        self._fp_user_radio = QtWidgets.QRadioButton(
+            _tr("Current user (--user) — stored in your home directory without administrator prompt")
+        )
+        self._fp_btn_group = QtWidgets.QButtonGroup(self)
+        self._fp_btn_group.addButton(self._fp_system_radio)
+        self._fp_btn_group.addButton(self._fp_user_radio)
+        if current_flatpak_scope == "user":
+            self._fp_user_radio.setChecked(True)
+        else:
+            self._fp_system_radio.setChecked(True)
+        fp_layout.addWidget(self._fp_system_radio)
+        fp_layout.addWidget(self._fp_user_radio)
+        layout.addWidget(flatpak_box)
+
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok
             | QtWidgets.QDialogButtonBox.StandardButton.Cancel
@@ -95,3 +122,8 @@ class PreferencesDialog(QtWidgets.QDialog):
         if self._dark_radio.isChecked():
             return "dark"
         return "system"
+
+    @property
+    def selected_flatpak_scope(self) -> str:
+        """Devuelve 'system' o 'user' según la preferencia Flatpak elegida."""
+        return "user" if self._fp_user_radio.isChecked() else "system"

@@ -102,8 +102,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         cache = CatalogCache(":memory:")
     queue = ChangeQueueModel(app)
+    saved_fp_scope = str(settings.value("flatpak/default_scope", "system") or "system")
     service = CatalogService(bridge=bridge, backend=backend, cache=cache, parent=app)
-    tx_service = TransactionService(bridge=bridge, backend=backend, queue=queue, parent=app)
+    tx_service = TransactionService(
+        bridge=bridge,
+        backend=backend,
+        queue=queue,
+        default_flatpak_scope="user" if saved_fp_scope == "user" else "system",
+        parent=app,
+    )
     comps_service = CompsService(bridge=bridge, backend=backend, parent=app)
     repo_service = RepoService(bridge=bridge, backend=backend, parent=app)
     system_service = SystemService(bridge=bridge, backend=backend, parent=app)

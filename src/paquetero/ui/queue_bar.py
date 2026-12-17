@@ -71,6 +71,7 @@ class QueueBar(QtWidgets.QFrame):
         order = (
             PendingAction.INSTALL,
             PendingAction.INSTALL_LOCAL_RPM,
+            PendingAction.INSTALL_LOCAL_FLATPAK,
             PendingAction.UPGRADE,
             PendingAction.REMOVE,
             PendingAction.REINSTALL,

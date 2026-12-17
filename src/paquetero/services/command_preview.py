@@ -5,7 +5,7 @@ from __future__ import annotations
 import shlex
 from collections.abc import Sequence
 
-from paquetero.models.entities import PendingAction, QueuedChange
+from paquetero.models.entities import FlatpakScope, PackageSource, PendingAction, QueuedChange
 
 
 class CommandPreviewService:
@@ -43,7 +43,10 @@ class CommandPreviewService:
         arch: str = "all",
         repo_id: str = "",
         group_id: str = "",
+        source: str = "all",
     ) -> str:
+        if source == PackageSource.FLATPAK or repo_id.startswith("flatpak:"):
+            return CommandPreviewService.flatpak_filter_query(status=status, repo_id=repo_id)
         parts = ["dnf5", "repoquery"]
         if status == "installed":
             parts.append("--installed")
@@ -62,51 +65,151 @@ class CommandPreviewService:
         return " ".join(parts)
 
     @staticmethod
+    def flatpak_filter_query(*, status: str = "all", repo_id: str = "") -> str:
+        if status == "upgradable":
+            return "flatpak remote-ls --updates"
+        if repo_id.startswith("flatpak:"):
+            parts = repo_id.split(":", 2)
+            if len(parts) == 3:
+                scope, remote = parts[1], parts[2]
+                return f"flatpak remote-ls --{shlex.quote(scope)} {shlex.quote(remote)}"
+            return f"flatpak remote-ls {shlex.quote(parts[1])}"
+        if status == "available":
+            return "flatpak remote-ls --cached"
+        return "flatpak list"
+
+    @staticmethod
+    def flatpak_info(
+        app_id: str,
+        *,
+        remote: str = "",
+        scope: str = "system",
+        is_installed: bool = True,
+    ) -> str:
+        scope_flag = "--user" if scope == FlatpakScope.USER else "--system"
+        if is_installed:
+            return f"flatpak info {scope_flag} {shlex.quote(app_id)}"
+        if remote:
+            return f"flatpak remote-info {scope_flag} {shlex.quote(remote)} {shlex.quote(app_id)}"
+        return f"flatpak info {scope_flag} {shlex.quote(app_id)}"
+
+    @staticmethod
+    def flatpak_remote_add(name: str, url: str, *, scope: str = "system") -> str:
+        scope_flag = "--user" if scope == FlatpakScope.USER else "--system"
+        return f"flatpak remote-add {scope_flag} --if-not-exists {shlex.quote(name)} {shlex.quote(url)}"
+
+    @staticmethod
+    def flatpak_remote_toggle(name: str, enabled: bool, *, scope: str = "system") -> str:
+        scope_flag = "--user" if scope == FlatpakScope.USER else "--system"
+        flag = "--enable" if enabled else "--disable"
+        return f"flatpak remote-modify {scope_flag} {flag} {shlex.quote(name)}"
+
+    @staticmethod
+    def flatpak_remote_remove(name: str, *, scope: str = "system") -> str:
+        scope_flag = "--user" if scope == FlatpakScope.USER else "--system"
+        return f"flatpak remote-delete {scope_flag} --force {shlex.quote(name)}"
+
+    @staticmethod
+    def flatpak_transaction_commands(
+        changes: Sequence[QueuedChange],
+        *,
+        default_scope: str = "system",
+    ) -> list[str]:
+        """Genera comandos flatpak equivalentes para los elementos Flatpak de la cola."""
+        grouped: dict[tuple[PendingAction, str, str], list[QueuedChange]] = {}
+        for ch in changes:
+            scope = ch.installation or default_scope or str(FlatpakScope.SYSTEM)
+            remote = ch.remote if ch.action in (PendingAction.INSTALL, PendingAction.REINSTALL) else ""
+            grouped.setdefault((ch.action, scope, remote), []).append(ch)
+
+        commands: list[str] = []
+        for (action, scope, remote), batch in grouped.items():
+            scope_flag = "--user" if scope == FlatpakScope.USER else "--system"
+            if action == PendingAction.INSTALL_LOCAL_FLATPAK:
+                for ch in batch:
+                    target = ch.local_path or ch.spec
+                    commands.append(f"flatpak install {scope_flag} -y {shlex.quote(target)}")
+                continue
+            refs = [shlex.quote(ch.spec or ch.app_id or ch.name) for ch in batch]
+            if action == PendingAction.INSTALL:
+                parts = ["flatpak", "install", scope_flag, "-y"]
+                if remote:
+                    parts.append(shlex.quote(remote))
+                parts.extend(refs)
+                commands.append(" ".join(parts))
+            elif action == PendingAction.REINSTALL:
+                parts = ["flatpak", "install", scope_flag, "-y", "--reinstall"]
+                if remote:
+                    parts.append(shlex.quote(remote))
+                parts.extend(refs)
+                commands.append(" ".join(parts))
+            elif action == PendingAction.UPGRADE:
+                commands.append(f"flatpak update {scope_flag} -y {' '.join(refs)}")
+            elif action == PendingAction.REMOVE:
+                commands.append(f"flatpak uninstall {scope_flag} -y {' '.join(refs)}")
+        return commands
+
+    @staticmethod
     def transaction_command(
         changes: Sequence[QueuedChange],
         *,
         allow_erasing: bool = False,
         offline: bool = False,
+        default_scope: str = "system",
     ) -> str:
-        """Traduce una cola Synaptic a los comandos dnf5 equivalentes."""
+        """Traduce una cola Synaptic a los comandos dnf5 y/o flatpak equivalentes."""
         if not changes:
             return "dnf5"
 
-        grouped: dict[PendingAction, list[str]] = {}
-        for ch in changes:
-            grouped.setdefault(ch.action, []).append(ch.local_path or ch.spec)
+        rpm_changes = [
+            ch for ch in changes if ch.source != PackageSource.FLATPAK and ch.action != PendingAction.INSTALL_LOCAL_FLATPAK
+        ]
+        fp_changes = [
+            ch for ch in changes if ch.source == PackageSource.FLATPAK or ch.action == PendingAction.INSTALL_LOCAL_FLATPAK
+        ]
 
-        sub_map = {
-            PendingAction.INSTALL: "install",
-            PendingAction.INSTALL_LOCAL_RPM: "install",
-            PendingAction.UPGRADE: "upgrade",
-            PendingAction.REMOVE: "remove",
-            PendingAction.REINSTALL: "reinstall",
-            PendingAction.DOWNGRADE: "downgrade",
-            PendingAction.DISTRO_SYNC: "distro-sync",
-        }
-        order = (
-            PendingAction.INSTALL,
-            PendingAction.INSTALL_LOCAL_RPM,
-            PendingAction.UPGRADE,
-            PendingAction.REINSTALL,
-            PendingAction.DOWNGRADE,
-            PendingAction.DISTRO_SYNC,
-            PendingAction.REMOVE,
-        )
         commands: list[str] = []
-        for action in order:
-            specs = grouped.get(action)
-            if not specs:
-                continue
-            parts = ["sudo", "dnf5", sub_map[action]]
-            if allow_erasing:
-                parts.append("--allowerasing")
-            if offline:
-                parts.append("--offline")
-            parts.extend(shlex.quote(s) for s in specs)
-            commands.append(" ".join(parts))
-        return " && ".join(commands)
+        if rpm_changes:
+            grouped: dict[PendingAction, list[str]] = {}
+            for ch in rpm_changes:
+                grouped.setdefault(ch.action, []).append(ch.local_path or ch.spec)
+
+            sub_map = {
+                PendingAction.INSTALL: "install",
+                PendingAction.INSTALL_LOCAL_RPM: "install",
+                PendingAction.UPGRADE: "upgrade",
+                PendingAction.REMOVE: "remove",
+                PendingAction.REINSTALL: "reinstall",
+                PendingAction.DOWNGRADE: "downgrade",
+                PendingAction.DISTRO_SYNC: "distro-sync",
+            }
+            order = (
+                PendingAction.INSTALL,
+                PendingAction.INSTALL_LOCAL_RPM,
+                PendingAction.UPGRADE,
+                PendingAction.REINSTALL,
+                PendingAction.DOWNGRADE,
+                PendingAction.DISTRO_SYNC,
+                PendingAction.REMOVE,
+            )
+            for action in order:
+                specs = grouped.get(action)
+                if not specs:
+                    continue
+                parts = ["sudo", "dnf5", sub_map[action]]
+                if allow_erasing:
+                    parts.append("--allowerasing")
+                if offline:
+                    parts.append("--offline")
+                parts.extend(shlex.quote(s) for s in specs)
+                commands.append(" ".join(parts))
+
+        if fp_changes:
+            commands.extend(
+                CommandPreviewService.flatpak_transaction_commands(fp_changes, default_scope=default_scope)
+            )
+
+        return " && ".join(commands) if commands else "dnf5"
 
     @staticmethod
     def repo_toggle(repo_id: str, enabled: bool) -> str:

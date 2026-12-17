@@ -2,8 +2,8 @@
 <component type="desktop-application">
   <id>io.github.paquetero.Paquetero</id>
   <name>Paquetero</name>
-  <summary>Graphical RPM package manager for Fedora</summary>
-  <summary xml:lang="es">Gestor gráfico de paquetes RPM para Fedora</summary>
+  <summary>Graphical RPM and Flatpak package manager for Fedora</summary>
+  <summary xml:lang="es">Gestor gráfico de paquetes RPM y Flatpak para Fedora</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="io.github.paquetero">
@@ -14,17 +14,20 @@
   <url type="bugtracker">https://github.com/icapoc/paquetero/issues</url>
   <description>
     <p>
-      Paquetero is a native Qt 6 / PySide6 graphical RPM package manager for Fedora,
-      built directly on top of dnf5daemon-server over D-Bus with PolicyKit authorization.
+      Paquetero is a native Qt 6 / PySide6 graphical RPM and Flatpak package manager for Fedora,
+      built on top of dnf5daemon-server over D-Bus with PolicyKit authorization and Flatpak CLI integration.
     </p>
     <p xml:lang="es">
       Paquetero es un gestor gráfico nativo en Qt 6 / PySide6 para Fedora, construido
-      directamente sobre dnf5daemon-server por D-Bus con autorización mediante PolicyKit.
+      sobre dnf5daemon-server por D-Bus con autorización mediante PolicyKit e integración con Flatpak.
     </p>
     <ul>
-      <li xml:lang="es">Cola de cambios tipo Synaptic con resolución previa y revisión de dependencias.</li>
-      <li xml:lang="es">Soporte multiarquitectura (x86_64, i686, noarch), grupos comps, repositorios y COPR.</li>
-      <li xml:lang="es">Avisos de seguridad (CVE/errata), historial con deshacer/rehacer, actualizaciones offline, autoremove y versionlock.</li>
+      <li>Unified RPM and Flatpak catalog with Synaptic-style queue, dependency resolution, and command preview.</li>
+      <li>Flatpak system and user scopes, sandbox permissions inspector, .flatpak/.flatpakref installs, and remotes manager.</li>
+      <li>Multi-architecture filtering (x86_64, i686, noarch), comps groups, COPR, CVE advisories, history undo/redo, offline updates, and versionlock.</li>
+      <li xml:lang="es">Catálogo unificado RPM y Flatpak con cola tipo Synaptic, resolución de dependencias y vista previa de comandos.</li>
+      <li xml:lang="es">Ámbitos Flatpak de sistema y usuario, inspector de permisos de sandbox, archivos .flatpak/.flatpakref y gestión de remotos.</li>
+      <li xml:lang="es">Soporte multiarquitectura (x86_64, i686, noarch), grupos comps, COPR, avisos CVE, historial deshacer/rehacer, actualizaciones offline y versionlock.</li>
     </ul>
   </description>
   <provides>
@@ -32,18 +35,29 @@
   </provides>
   <screenshots>
     <screenshot type="default">
-      <caption>Main window with light desktop theme</caption>
-      <caption xml:lang="es">Ventana principal con tema claro del sistema</caption>
-      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/phase5_final_light.png</image>
+      <caption>Unified RPM and Flatpak catalog with light theme</caption>
+      <caption xml:lang="es">Catálogo unificado RPM y Flatpak con tema claro</caption>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v020_main_light.png</image>
     </screenshot>
     <screenshot>
-      <caption>Main window with dark desktop theme</caption>
-      <caption xml:lang="es">Ventana principal con tema oscuro del sistema</caption>
-      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/phase5_final_dark.png</image>
+      <caption>Flatpak permissions inspector and mixed transaction queue with dark theme</caption>
+      <caption xml:lang="es">Inspector de permisos Flatpak y cola mixta con tema oscuro</caption>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v020_main_dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Flatpak remotes management dialog</caption>
+      <caption xml:lang="es">Diálogo de gestión de remotos Flatpak</caption>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v020_flatpak_remotes.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-16">
+      <description>
+        <p>Added unified Flatpak support alongside RPM: system and user scopes, sandbox permissions tab, mixed RPM+Flatpak transaction queue, .flatpak/.flatpakref installs, and Flatpak remotes management.</p>
+        <p xml:lang="es">Se agregó soporte unificado para Flatpak junto a RPM: ámbitos system y user, pestaña de permisos de sandbox, cola mixta RPM+Flatpak, instalación de archivos .flatpak/.flatpakref y gestión de remotos Flatpak.</p>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-14">
       <description>
         <p>Added 64x64 and 128x128 PNG application icons and AppStream screenshots for GNOME Software.</p>

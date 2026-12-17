@@ -14,8 +14,10 @@ from paquetero.backend.protocol import PackageBackend
 from paquetero.models.cache import CatalogCache
 from paquetero.models.entities import (
     CatalogEntry,
+    FlatpakRemoteInfo,
     GroupInfo,
     PackageDetail,
+    PackageStatus,
     PackageSummary,
     RepoInfo,
     aggregate_catalog_entries,
@@ -40,6 +42,7 @@ class CatalogService(QtCore.QObject):
     loading_started = QtCore.Signal()
     loading_progress = QtCore.Signal(int)
     catalog_ready = QtCore.Signal(object, object, object)
+    flatpak_remotes_ready = QtCore.Signal(object)  # list[FlatpakRemoteInfo]
     detail_ready = QtCore.Signal(object, object, object)
     search_ready = QtCore.Signal(int, object)
     dependency_resolved = QtCore.Signal(str, object)
@@ -101,18 +104,30 @@ class CatalogService(QtCore.QObject):
             repos = await self._backend.list_repos(enable_disable="all")
             groups = await self._backend.list_groups(scope="all")
             unneeded = await self._backend.list_unneeded_nevras()
-            entries = aggregate_catalog_entries(raw_pkgs, unneeded)
+
+            fp_pkgs: list[PackageSummary] = []
+            fp_remotes: list[FlatpakRemoteInfo] = []
+            with contextlib.suppress(Exception):
+                fp_pkgs = await self._backend.list_flatpak_packages()
+                emit_progress(seen + len(fp_pkgs))
+            with contextlib.suppress(Exception):
+                fp_remotes = await self._backend.list_flatpak_remotes()
+
+            entries = aggregate_catalog_entries([*raw_pkgs, *fp_pkgs], unneeded)
             if entries:
                 with contextlib.suppress(Exception):
                     self._cache.save_entries(entries)
-            return entries, repos, groups
+            return entries, repos, groups, fp_remotes
 
-        def _on_success(payload: tuple[list[CatalogEntry], list[RepoInfo], list[GroupInfo]]) -> None:
-            entries, repos, groups = payload
+        def _on_success(
+            payload: tuple[list[CatalogEntry], list[RepoInfo], list[GroupInfo], list[FlatpakRemoteInfo]]
+        ) -> None:
+            entries, repos, groups, fp_remotes = payload
             self.log_emitted.emit(
-                f"Catalog ready: {len(entries)} packages, {len(repos)} repositories, {len(groups)} groups.",
+                f"Catalog ready: {len(entries)} packages, {len(repos)} repositories, {len(groups)} groups, {len(fp_remotes)} Flatpak remotes.",
                 CommandPreviewService.catalog_load(),
             )
+            self.flatpak_remotes_ready.emit(fp_remotes)
             self.catalog_ready.emit(entries, repos, groups)
 
         def _on_error(exc: BaseException) -> None:
@@ -129,13 +144,30 @@ class CatalogService(QtCore.QObject):
             on_progress=self.loading_progress.emit,
         )
 
-    def load_package_detail(self, name: str, arch: str) -> None:
+    def load_package_detail(
+        self,
+        name: str,
+        arch: str,
+        *,
+        entry: CatalogEntry | None = None,
+    ) -> None:
         """Carga detalle, versiones y dependencias inversas para el paquete seleccionado."""
-        cmd = CommandPreviewService.package_info(name, arch)
-        cached = self._cache.get_detail(name, arch)
+        if entry is not None and entry.is_flatpak:
+            cmd = CommandPreviewService.flatpak_info(
+                entry.app_id or entry.name,
+                remote=entry.repo_id,
+                scope=entry.installation or "system",
+                is_installed=entry.status != PackageStatus.AVAILABLE,
+            )
+            cache_key = entry.key
+        else:
+            cmd = CommandPreviewService.package_info(name, arch)
+            cache_key = (name, arch)
+
+        cached = self._cache.get_detail(*cache_key)
         if cached is not None:
             detail, versions, rev_deps = cached
-            self.log_emitted.emit(f"Detail from cache: {name}.{arch}", cmd)
+            self.log_emitted.emit(f"Detail from cache: {cache_key[0]}.{cache_key[1]}", cmd)
             self.detail_ready.emit(detail, versions, rev_deps)
             return
 
@@ -147,6 +179,17 @@ class CatalogService(QtCore.QObject):
         self.log_emitted.emit(f"Fetching details for {name}.{arch}...", cmd)
 
         async def _work():
+            if entry is not None and entry.is_flatpak:
+                detail = await self._backend.get_flatpak_detail(
+                    entry.app_id or entry.name,
+                    arch=entry.arch,
+                    branch=entry.branch,
+                    remote=entry.repo_id,
+                    installation=entry.installation or "system",
+                    is_installed=entry.status != PackageStatus.AVAILABLE,
+                )
+                return detail, [], []
+
             detail = await self._backend.get_package_detail(name, arch=arch)
             versions = await self._backend.list_package_versions(name)
             caps: list[str] = [name]
@@ -163,7 +206,7 @@ class CatalogService(QtCore.QObject):
             if req_id != self._detail_req_id:
                 return
             detail, versions, rev_deps = payload
-            self._cache.put_detail(name, arch, detail, versions, rev_deps)
+            self._cache.put_detail(cache_key[0], cache_key[1], detail, versions, rev_deps)
             self.detail_ready.emit(detail, versions, rev_deps)
 
         def _on_error(exc: BaseException) -> None:
@@ -223,13 +266,35 @@ class CatalogService(QtCore.QObject):
         entries: Sequence[CatalogEntry],
     ) -> None:
         """Resuelve el paquete al que navega un enlace de dependencia."""
+        # Coincidencia directa con runtime/SDK Flatpak (ej. org.freedesktop.Platform/x86_64/25.08)
+        if "/" in capability and capability.count("/") >= 1:
+            parts = capability.strip().split("/")
+            target_id = parts[0]
+            target_arch = parts[1] if len(parts) >= 2 else ""
+            target_branch = parts[2] if len(parts) >= 3 else ""
+            fp_matches = [
+                e
+                for e in entries
+                if e.is_flatpak
+                and e.app_id == target_id
+                and (not target_arch or e.arch == target_arch)
+                and (not target_branch or e.branch == target_branch)
+            ]
+            if fp_matches:
+                preferred = sorted(
+                    fp_matches,
+                    key=lambda e: (0 if e.status != PackageStatus.AVAILABLE else 1, e.installation),
+                )[0]
+                self.dependency_resolved.emit(capability, preferred.key)
+                return
+
         base_name = extract_capability_name(capability)
         if not base_name:
             self.dependency_resolved.emit(capability, None)
             return
 
-        # Coincidencia directa instantánea por nombre de paquete
-        direct_matches = [e for e in entries if e.name == base_name]
+        # Coincidencia directa instantánea por nombre de paquete RPM
+        direct_matches = [e for e in entries if not e.is_flatpak and e.name == base_name]
         if direct_matches:
             preferred = sorted(
                 direct_matches,

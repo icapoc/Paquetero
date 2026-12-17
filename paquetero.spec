@@ -1,9 +1,9 @@
 %global app_id io.github.paquetero.Paquetero
 
 Name:           paquetero
-Version:        0.1.1
+Version:        0.2.0
 Release:        1%{?dist}
-Summary:        Graphical RPM package manager for Fedora over dnf5daemon
+Summary:        Graphical RPM and Flatpak package manager for Fedora over dnf5daemon
 
 License:        GPL-3.0-or-later
 URL:            https://github.com/icapoc/paquetero
@@ -24,19 +24,21 @@ Requires:       hicolor-icon-theme
 Requires:       polkit
 Requires:       python3-dbus-fast >= 5.0
 Requires:       python3-pyside6 >= 6.6
+Recommends:     flatpak
 
 %description
-Paquetero is a graphical RPM package manager for Fedora built with Python 3,
-PySide6 (Qt Widgets), and dnf5daemon-server over D-Bus with PolicyKit
-authorization and native KDE Plasma Breeze integration.
+Paquetero is a graphical RPM and Flatpak package manager for Fedora built with
+Python 3, PySide6 (Qt Widgets), dnf5daemon-server over D-Bus with PolicyKit
+authorization, and Flatpak CLI integration with native GNOME/KDE theme support.
 
-It provides a Synaptic-style change queue with full transaction preview,
-multi-architecture support (x86_64, i686, and architecture-independent),
-comps groups/environments, repository and COPR management, CVE security
-advisories, transaction history undo/redo, offline updates, unneeded-package
-cleanup, package version locking, local RPM installs, an expandable dnf5
-command console, automatic GNOME/KDE light and dark theme detection, and
-English/Spanish Qt translations.
+It provides a unified RPM + Flatpak catalog and Synaptic-style change queue with
+full transaction preview, multi-architecture support (x86_64, i686, and noarch),
+Flatpak system/user scopes, sandbox permissions inspection, .flatpak/.flatpakref
+installation, Flatpak remotes management (including Flathub), comps groups and
+environments, RPM repositories and COPR management, CVE security advisories,
+transaction history undo/redo, offline updates, autoremove, versionlock, an
+expandable command console, automatic GNOME/KDE light and dark theme detection,
+and English/Spanish Qt translations.
 
 %prep
 %autosetup
@@ -94,6 +96,12 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=%{buildroot}%{python3_sitelib} \
 %{_datadir}/paquetero/
 
 %changelog
+* Wed Dec 16 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.2.0-1
+- Add unified Flatpak support alongside RPM in the catalog and Synaptic queue
+- Support --system and --user scopes, runtime visibility toggle, and default scope preference
+- Add Flatpak sandbox Permissions detail tab and .flatpak/.flatpakref file installs
+- Add Flatpak Remotes management tab (custom remotes, one-click Flathub, enable/disable/remove)
+
 * Mon Dec 14 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.1.1-1
 - Add 64x64 and 128x128 PNG icons and AppStream screenshots for GNOME Software
 

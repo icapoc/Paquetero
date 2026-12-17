@@ -7,12 +7,14 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from paquetero.models.entities import (
     AdvisoryInfo,
+    FlatpakRemoteInfo,
     GpgKeyRequest,
     GroupInfo,
     HistoryTransaction,
     OfflineStatus,
     PackageDetail,
     PackageSummary,
+    QueuedChange,
     RepoInfo,
     ResolvedTransaction,
     TransactionProgressEvent,
@@ -194,4 +196,72 @@ class PackageBackend(Protocol):
 
     async def mark_install_reason(self, reason: str, pkg_specs: Sequence[str]) -> tuple[bool, str]:
         """Cambia el motivo de instalación (user/dependency/weak/group)."""
+        ...
+
+    async def list_flatpak_packages(self) -> list[PackageSummary]:
+        """Lista aplicaciones y runtimes Flatpak instalados y disponibles."""
+        ...
+
+    async def get_flatpak_detail(
+        self,
+        app_id: str,
+        *,
+        arch: str = "",
+        branch: str = "",
+        remote: str = "",
+        installation: str = "system",
+        is_installed: bool = True,
+    ) -> PackageDetail | None:
+        """Obtiene el detalle completo y permisos de una app/runtime Flatpak."""
+        ...
+
+    async def list_flatpak_remotes(self) -> list[FlatpakRemoteInfo]:
+        """Lista remotos Flatpak configurados (system y user)."""
+        ...
+
+    async def add_flatpak_remote(
+        self,
+        name: str,
+        url: str,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        """Agrega un repositorio remoto Flatpak."""
+        ...
+
+    async def set_flatpak_remote_enabled(
+        self,
+        name: str,
+        enabled: bool,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        """Habilita o deshabilita un repositorio remoto Flatpak."""
+        ...
+
+    async def remove_flatpak_remote(
+        self,
+        name: str,
+        *,
+        scope: str = "system",
+    ) -> tuple[bool, str]:
+        """Elimina un repositorio remoto Flatpak."""
+        ...
+
+    async def inspect_local_flatpak(self, path: str) -> PackageSummary:
+        """Inspecciona un archivo local .flatpak o .flatpakref."""
+        ...
+
+    async def execute_flatpak_changes(
+        self,
+        changes: Sequence[QueuedChange],
+        *,
+        default_scope: str = "system",
+        on_progress: Callable[[TransactionProgressEvent], None] | None = None,
+    ) -> tuple[bool, str]:
+        """Ejecuta cambios Flatpak pendientes."""
+        ...
+
+    async def cancel_flatpak_transaction(self) -> tuple[bool, str]:
+        """Solicita cancelación de la operación Flatpak en curso."""
         ...
