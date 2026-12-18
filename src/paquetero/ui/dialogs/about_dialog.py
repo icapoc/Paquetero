@@ -58,6 +58,10 @@ class AboutDialog(QtWidgets.QDialog):
 
         info_box = QtWidgets.QGroupBox(_tr("Technical details"))
         form = QtWidgets.QFormLayout(info_box)
+        dev_lbl = QtWidgets.QLabel('<a href="mailto:icapoc@gmail.com">icapoc@gmail.com</a>')
+        dev_lbl.setOpenExternalLinks(True)
+        dev_lbl.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
+        form.addRow(_tr("Developer:"), dev_lbl)
         form.addRow(_tr("App ID:"), QtWidgets.QLabel(__app_id__))
         form.addRow(_tr("License:"), QtWidgets.QLabel("GPL-3.0-or-later"))
         form.addRow(

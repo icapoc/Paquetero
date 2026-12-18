@@ -67,6 +67,7 @@ class FilterSidebar(QtWidgets.QWidget):
 
         self._tree = QtWidgets.QTreeWidget()
         self._tree.setObjectName("SidebarTree")
+        self._tree.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         self._tree.setHeaderHidden(True)
         self._tree.setIndentation(14)
         self._tree.setAnimated(True)

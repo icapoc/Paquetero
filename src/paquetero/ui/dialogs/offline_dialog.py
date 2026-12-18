@@ -54,8 +54,8 @@ class OfflineManagerDialog(QtWidgets.QDialog):
 
         note = QtWidgets.QLabel(
             _tr(
-                "Note: Paquetero never forces an automatic reboot. "
-                "The prepared transaction will apply the next time you reboot the system."
+                "Note: The prepared transaction is scheduled via /system-update for systemd, GNOME, "
+                "and KDE Plasma. It will apply automatically on the next reboot, or you can reboot immediately below."
             )
         )
         note.setWordWrap(True)
@@ -79,6 +79,12 @@ class OfflineManagerDialog(QtWidgets.QDialog):
         self._clean_btn.setIcon(QtGui.QIcon.fromTheme("edit-clear"))
         self._clean_btn.clicked.connect(self._service.clean_offline)
         btn_row.addWidget(self._clean_btn)
+
+        self._reboot_btn = QtWidgets.QPushButton(_tr("Reboot and apply now"))
+        self._reboot_btn.setIcon(QtGui.QIcon.fromTheme("system-reboot"))
+        self._reboot_btn.setEnabled(False)
+        self._reboot_btn.clicked.connect(self._on_reboot_clicked)
+        btn_row.addWidget(self._reboot_btn)
 
         btn_row.addStretch()
         close_btn = QtWidgets.QPushButton(_tr("Close"))
@@ -113,6 +119,18 @@ class OfflineManagerDialog(QtWidgets.QDialog):
         self._apply_finish_btn.setEnabled(status.is_pending)
         self._cancel_btn.setEnabled(status.is_pending)
         self._clean_btn.setEnabled(status.is_pending)
+        self._reboot_btn.setEnabled(status.is_pending)
+
+    def _on_reboot_clicked(self) -> None:
+        reply = QtWidgets.QMessageBox.question(
+            self,
+            _tr("Reboot and apply offline update"),
+            _tr("Your computer will restart immediately to apply the scheduled updates. Continue?"),
+            QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        if reply == QtWidgets.QMessageBox.StandardButton.Yes:
+            self._service.reboot_for_offline_update()
 
     def _on_operation_finished(self, ok: bool, message: str) -> None:
         self._state_lbl.setText(message)

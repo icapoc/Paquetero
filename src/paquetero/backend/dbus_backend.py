@@ -12,6 +12,10 @@ from typing import Any
 
 from paquetero.backend.cli_adapter import CoprRepoEntry, Dnf5CliAdapter, VersionlockEntry
 from paquetero.backend.dbus_client import Dnf5DbusClient
+from paquetero.backend.desktop_integration import (
+    request_desktop_reboot,
+    send_desktop_notification,
+)
 from paquetero.backend.flatpak_adapter import FlatpakCliAdapter
 from paquetero.models.entities import (
     AdvisoryInfo,
@@ -115,6 +119,7 @@ class DbusBackend:
         self._cli = cli_adapter or Dnf5CliAdapter(allow_privileged=not read_only)
         self._flatpak = flatpak_adapter or FlatpakCliAdapter(read_only=read_only)
         self._read_only = read_only
+        self._session_dirty = False
 
     @property
     def read_only(self) -> bool:
@@ -122,8 +127,16 @@ class DbusBackend:
 
     async def connect(self) -> None:
         await self._client.connect()
-        if self._client.session_path is None:
+        if self._session_dirty and self._client.session_path is not None:
+            await self.refresh_session()
+        elif self._client.session_path is None:
             await self._client.open_session(load_system_repo=True, load_available_repos=True)
+
+    async def refresh_session(self) -> None:
+        """Reabre la sesión D-Bus para reflejar cambios reales en @System y repositorios."""
+        self._session_dirty = False
+        await self._client.connect()
+        await self._client.reopen_session()
 
     async def disconnect(self) -> None:
         await self._client.disconnect()
@@ -395,10 +408,26 @@ class DbusBackend:
             interactive=True,
             on_signal=_on_signal,
         )
+
+        final_msg = "Transaction completed successfully." if tx_success else "Transaction finished with errors."
+        if tx_success and offline:
+            with contextlib.suppress(Exception):
+                off_status = await self._client.get_offline_status()
+                if not off_status.is_pending or off_status.status != "ready":
+                    sched_ok, sched_msg = await self._client.offline_schedule_for_next_boot(interactive=True)
+                    if not sched_ok and sched_msg:
+                        final_msg = f"Offline update downloaded ({sched_msg})."
+            if final_msg == "Transaction completed successfully.":
+                final_msg = "Offline update downloaded and scheduled for next reboot."
+        elif tx_success and not downloadonly:
+            self._session_dirty = True
+            with contextlib.suppress(Exception):
+                await self.refresh_session()
+
         _emit(
             TransactionProgressEvent(
                 "complete" if tx_success else "error",
-                "Transaction completed successfully." if tx_success else "Transaction finished with errors.",
+                final_msg,
                 100 if tx_success else 0,
                 "",
                 False,
@@ -421,6 +450,7 @@ class DbusBackend:
             await self._client.repo_enable([repo_id], interactive=True)
         else:
             await self._client.repo_disable([repo_id], interactive=True)
+        self._session_dirty = True
 
     async def clean_cache(self, cache_type: str = "metadata") -> tuple[bool, str]:
         if self._read_only:
@@ -443,6 +473,8 @@ class DbusBackend:
         spec = self._cli.build_copr_action_cmd(action, project, hub=hub)
         res = await self._cli.run(spec, timeout=60.0)
         ok = res.returncode == 0
+        if ok:
+            self._session_dirty = True
         msg = res.stdout.strip() or res.stderr.strip() or ("Completed" if ok else "COPR command failed")
         return ok, msg
 
@@ -452,6 +484,8 @@ class DbusBackend:
         spec = self._cli.build_environment_action_cmd(action, [env_id])
         res = await self._cli.run(spec, timeout=300.0)
         ok = res.returncode == 0
+        if ok:
+            self._session_dirty = True
         msg = res.stdout.strip() or res.stderr.strip() or ("Completed" if ok else "Environment command failed")
         return ok, msg
 
@@ -461,6 +495,8 @@ class DbusBackend:
         spec = self._cli.build_history_action_cmd(action, tx_id, dry_run=dry_run)
         res = await self._cli.run(spec, timeout=120.0)
         ok = res.returncode == 0 or dry_run
+        if ok and not dry_run:
+            self._session_dirty = True
         output = res.stdout.strip() or res.stderr.strip() or ("Completed" if ok else "History command failed")
         return ok, output
 
@@ -501,8 +537,18 @@ class DbusBackend:
         spec = self._cli.build_mark_reason_cmd(reason, pkg_specs)
         res = await self._cli.run(spec, timeout=30.0)
         ok = res.returncode == 0
+        if ok:
+            self._session_dirty = True
         msg = res.stdout.strip() or res.stderr.strip() or ("Completed" if ok else "dnf5 mark command failed")
         return ok, msg
+
+    async def request_system_reboot(self) -> tuple[bool, str]:
+        if self._read_only:
+            raise PermissionError("D-Bus backend is in read-only mode: system reboot blocked.")
+        return await request_desktop_reboot()
+
+    async def notify_offline_scheduled(self, title: str, body: str) -> bool:
+        return await send_desktop_notification(title, body)
 
     # --- Soporte Flatpak ---
 

@@ -126,6 +126,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._nav_history: list[tuple[str, str]] = []
         self._nav_index = -1
         self._navigating_history = False
+        self._last_selected_key: tuple[str, str] | None = None
+        self._last_tx_offline = False
 
         self._review_dialog: TransactionReviewDialog | None = None
         self._progress_dialog: TransactionProgressDialog | None = None
@@ -273,7 +275,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self,
         )
         self._reload_action.setToolTip(_tr("Reload package catalog (F5)"))
-        self._reload_action.triggered.connect(self.reload_catalog)
+        self._reload_action.triggered.connect(lambda: self.reload_catalog(force_refresh=True))
         toolbar.addAction(self._reload_action)
 
         self._columns_btn = QtWidgets.QToolButton()
@@ -404,7 +406,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+H"), self, self.open_history_dialog)
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Shift+U"), self, self.mark_all_upgrades)
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Return"), self, self.apply_queue)
-        QtGui.QShortcut(QtGui.QKeySequence("F5"), self, self.reload_catalog)
+        QtGui.QShortcut(QtGui.QKeySequence("F5"), self, lambda: self.reload_catalog(force_refresh=True))
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+,"), self, self.open_preferences_dialog)
         QtGui.QShortcut(QtGui.QKeySequence("Alt+Left"), self, self.navigate_back)
         QtGui.QShortcut(QtGui.QKeySequence("Alt+Right"), self, self.navigate_forward)
@@ -643,12 +645,27 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._tx_service.reset_goal()
                 return
 
-        prog_dlg = TransactionProgressDialog(self)
+        self._last_tx_offline = offline_mode
+        prog_dlg = TransactionProgressDialog(self, offline_mode=offline_mode)
         self._progress_dialog = prog_dlg
         prog_dlg.cancel_requested.connect(self._tx_service.cancel_running)
+        prog_dlg.reboot_requested.connect(self._on_offline_reboot_requested)
+        prog_dlg.offline_deferred.connect(self._on_offline_deferred)
         self._tx_service.execute_resolved(comment=comment, offline=offline_mode)
         prog_dlg.exec()
         self._progress_dialog = None
+
+    def _on_offline_reboot_requested(self) -> None:
+        self._system_service.reboot_for_offline_update()
+
+    def _on_offline_deferred(self) -> None:
+        self._system_service.notify_offline_scheduled(
+            _tr("Paquetero — Offline Update Scheduled"),
+            _tr("Updates have been downloaded and scheduled. They will be applied on the next reboot."),
+        )
+        self._status_label.setText(
+            _tr("Offline update scheduled: updates will be applied on the next reboot.")
+        )
 
     def _on_tx_progress(self, event: TransactionProgressEvent) -> None:
         if self._progress_dialog is not None:
@@ -664,7 +681,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._progress_dialog.mark_finished(success, message)
         if success:
             self._queue.clear()
-            self.reload_catalog()
+            self.reload_catalog(force_refresh=True)
             self._system_service.load_offline_status()
         self._status_label.setText(message)
 
@@ -762,8 +779,8 @@ class MainWindow(QtWidgets.QMainWindow):
         cmd = CommandPreviewService.transaction_command(self._queue.all_changes())
         self.log_console.append_log(_tr("Group '{}' marked for {}").format(spec, action.value), cmd)
 
-    def reload_catalog(self) -> None:
-        self._service.load_catalog()
+    def reload_catalog(self, _checked: bool = False, *, force_refresh: bool = False) -> None:
+        self._service.load_catalog(force_refresh=force_refresh)
 
     def set_console_visible(self, visible: bool) -> None:
         self.log_console.setVisible(visible)
@@ -928,15 +945,26 @@ class MainWindow(QtWidgets.QMainWindow):
         groups: list[GroupInfo],
     ) -> None:
         self._progress_bar.setVisible(False)
+        prev_key = self._last_selected_key
         self._entries = entries
         group_members = {g.groupid: g.packages for g in groups if g.packages}
         self._model.set_entries(entries, group_members=group_members)
         self.sidebar.set_data(entries, repos, groups, flatpak_remotes=self._flatpak_remotes)
         self._update_status_summary()
 
-        if self._model.visible_count > 0 and self.package_table.currentIndex().row() < 0:
-            first_idx = self._model.index(0, int(ColumnId.NAME))
-            self.package_table.setCurrentIndex(first_idx)
+        mode = str(self._search_mode_combo.currentData() or "name_summary")
+        if self._restricted_keys is not None and self._search_edit.text().strip() and mode != "name_summary":
+            self._apply_search_now()
+
+        restored = False
+        if prev_key is not None:
+            restored = self.package_table.select_package_key(prev_key[0], prev_key[1])
+        if not restored:
+            if self._model.visible_count > 0:
+                first_idx = self._model.index(0, int(ColumnId.NAME))
+                self.package_table.setCurrentIndex(first_idx)
+            else:
+                self.detail_panel.clear()
 
         self._system_service.load_versionlocks()
         self._system_service.load_offline_status()
@@ -1043,8 +1071,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _on_package_selected(self, entry: CatalogEntry | None) -> None:
         if entry is None:
+            self._last_selected_key = None
             self.detail_panel.clear()
             return
+        self._last_selected_key = entry.key
         if not self._navigating_history:
             key = entry.key
             if self._nav_index < 0 or self._nav_history[self._nav_index] != key:

@@ -33,7 +33,12 @@ class PreferencesDialog(QtWidgets.QDialog):
 
         detected = detect_system_color_scheme()
         desktop = detect_desktop_family()
-        desktop_name = "GNOME / Adwaita" if desktop == "gnome" else ("KDE Plasma / Breeze" if desktop == "kde" else "XDG Desktop")
+        desktop_names = {
+            "gnome": "GNOME / Adwaita",
+            "kde": "KDE Plasma / Breeze",
+            "cosmic": "COSMIC",
+        }
+        desktop_name = desktop_names.get(desktop, "XDG Desktop")
         detected_label = _tr("Dark") if detected == "dark" else _tr("Light")
         info_lbl = QtWidgets.QLabel(
             _tr("Detected desktop: <b>{}</b> · Current system scheme: <b>{}</b>").format(

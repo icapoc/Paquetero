@@ -19,37 +19,42 @@
             <translation>Detalles técnicos</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="61" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="64" />
+            <source>Developer:</source>
+            <translation>Desarrollador:</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="65" />
             <source>App ID:</source>
             <translation>Identificador:</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="62" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="66" />
             <source>License:</source>
             <translation>Licencia:</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="64" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="68" />
             <source>Stack:</source>
             <translation>Tecnología:</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="68" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="72" />
             <source>Translations:</source>
             <translation>Idioma:</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="75" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="79" />
             <source>Project:</source>
             <translation>Proyecto:</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="69" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="73" />
             <source>English (i18n ready via Qt Linguist .ts/.qm)</source>
             <translation>Español (i18n listo mediante Qt Linguist .ts/.qm)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="83" />
+            <location filename="../paquetero/ui/dialogs/about_dialog.py" line="87" />
             <source>Close</source>
             <translation>Cerrar</translation>
         </message>
@@ -892,78 +897,78 @@ Comando equivalente:
             <translation>Restablecer todos los filtros</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="78" />
+            <location filename="../paquetero/ui/sidebar.py" line="79" />
             <source>Show Flatpak runtimes</source>
             <translation>Mostrar runtimes Flatpak</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="201" />
+            <location filename="../paquetero/ui/sidebar.py" line="202" />
             <source>Source</source>
             <translation>Origen</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="202" />
+            <location filename="../paquetero/ui/sidebar.py" line="203" />
             <source>All sources</source>
             <translation>Todos los orígenes</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="215" />
+            <location filename="../paquetero/ui/sidebar.py" line="216" />
             <source>Status</source>
             <translation>Estado</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="216" />
-            <location filename="../paquetero/ui/sidebar.py" line="224" />
+            <location filename="../paquetero/ui/sidebar.py" line="217" />
+            <location filename="../paquetero/ui/sidebar.py" line="225" />
             <source>All</source>
             <translation>Todas</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="217" />
+            <location filename="../paquetero/ui/sidebar.py" line="218" />
             <source>Installed</source>
             <translation>Instalados</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="218" />
+            <location filename="../paquetero/ui/sidebar.py" line="219" />
             <source>Upgradable</source>
             <translation>Actualizables</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="219" />
+            <location filename="../paquetero/ui/sidebar.py" line="220" />
             <source>Available</source>
             <translation>Disponibles</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="220" />
+            <location filename="../paquetero/ui/sidebar.py" line="221" />
             <source>Unneeded</source>
             <translation>No necesarios</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="223" />
+            <location filename="../paquetero/ui/sidebar.py" line="224" />
             <source>Architecture</source>
             <translation>Arquitectura</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="243" />
+            <location filename="../paquetero/ui/sidebar.py" line="244" />
             <source>Repositories</source>
             <translation>Repositorios</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="244" />
+            <location filename="../paquetero/ui/sidebar.py" line="245" />
             <source>All repositories</source>
             <translation>Todos los repositorios</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="267" />
+            <location filename="../paquetero/ui/sidebar.py" line="268" />
             <source>Groups (comps)</source>
             <translation>Grupos (comps)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="268" />
+            <location filename="../paquetero/ui/sidebar.py" line="269" />
             <source>All groups</source>
             <translation>Todos los grupos</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/sidebar.py" line="256" />
+            <location filename="../paquetero/ui/sidebar.py" line="257" />
             <source>Flatpak Remotes</source>
             <translation>Remotos Flatpak</translation>
         </message>
@@ -1173,482 +1178,497 @@ Comando equivalente:
     <context>
         <name>MainWindow</name>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="133" />
+            <location filename="../paquetero/ui/main_window.py" line="135" />
             <source>Paquetero — RPM &amp; Flatpak Package Manager</source>
             <translation>Paquetero — Gestor de paquetes RPM y Flatpak</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="156" />
+            <location filename="../paquetero/ui/main_window.py" line="158" />
             <source>Main Toolbar</source>
             <translation>Barra principal</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="170" />
+            <location filename="../paquetero/ui/main_window.py" line="172" />
             <source>Search packages... (Ctrl+F)</source>
             <translation>Buscar paquetes... (Ctrl+F)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="178" />
+            <location filename="../paquetero/ui/main_window.py" line="180" />
             <source>Name &amp; summary</source>
             <translation>Nombre y resumen</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="179" />
+            <location filename="../paquetero/ui/main_window.py" line="181" />
             <source>File</source>
             <translation>Archivo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="180" />
+            <location filename="../paquetero/ui/main_window.py" line="182" />
             <source>Provides</source>
             <translation>Qué provee</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="188" />
+            <location filename="../paquetero/ui/main_window.py" line="190" />
             <source>Upgrade all</source>
             <translation>Actualizar todo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="191" />
+            <location filename="../paquetero/ui/main_window.py" line="193" />
             <source>Mark all available package upgrades (Ctrl+Shift+U)</source>
             <translation>Marcar todas las actualizaciones disponibles (Ctrl+Shift+U)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="197" />
+            <location filename="../paquetero/ui/main_window.py" line="199" />
             <source>Install file...</source>
             <translation>Instalar archivo...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="200" />
+            <location filename="../paquetero/ui/main_window.py" line="202" />
             <source>Select a local .rpm, .flatpak, or .flatpakref file to install (Ctrl+O)</source>
             <translation>Seleccionar un archivo local .rpm, .flatpak o .flatpakref para instalar (Ctrl+O)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="206" />
+            <location filename="../paquetero/ui/main_window.py" line="208" />
             <source>Groups</source>
             <translation>Grupos</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="209" />
+            <location filename="../paquetero/ui/main_window.py" line="211" />
             <source>Manage comps groups and environments (Ctrl+G)</source>
             <translation>Gestionar grupos y entornos comps (Ctrl+G)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="215" />
+            <location filename="../paquetero/ui/main_window.py" line="217" />
             <source>Repositories</source>
             <translation>Repositorios</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="218" />
+            <location filename="../paquetero/ui/main_window.py" line="220" />
             <source>Manage RPM repositories, cache, and COPR (Ctrl+R)</source>
             <translation>Gestionar repositorios RPM, caché y COPR (Ctrl+R)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="223" />
+            <location filename="../paquetero/ui/main_window.py" line="225" />
             <source>Tools</source>
             <translation>Herramientas</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="230" />
+            <location filename="../paquetero/ui/main_window.py" line="232" />
             <source>Security Advisories and Errata (Ctrl+E)</source>
             <translation>Avisos de seguridad y errata (Ctrl+E)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="235" />
+            <location filename="../paquetero/ui/main_window.py" line="237" />
             <source>Transaction History (Ctrl+H)</source>
             <translation>Historial de transacciones (Ctrl+H)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="240" />
+            <location filename="../paquetero/ui/main_window.py" line="242" />
             <source>Offline Updates...</source>
             <translation>Actualizaciones offline...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="246" />
+            <location filename="../paquetero/ui/main_window.py" line="248" />
             <source>Clean Unneeded Packages (Autoremove)...</source>
             <translation>Limpiar paquetes no necesarios (Autoremove)...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="251" />
+            <location filename="../paquetero/ui/main_window.py" line="253" />
             <source>Version Locks (versionlock)...</source>
             <translation>Bloqueo de versiones (versionlock)...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="257" />
+            <location filename="../paquetero/ui/main_window.py" line="259" />
             <source>Preferences... (Ctrl+,)</source>
             <translation>Preferencias... (Ctrl+,)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="262" />
+            <location filename="../paquetero/ui/main_window.py" line="264" />
             <source>About Paquetero...</source>
             <translation>Acerca de Paquetero...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="272" />
+            <location filename="../paquetero/ui/main_window.py" line="274" />
             <source>Reload</source>
             <translation>Recargar</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="275" />
+            <location filename="../paquetero/ui/main_window.py" line="277" />
             <source>Reload package catalog (F5)</source>
             <translation>Recargar catálogo de paquetes (F5)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="280" />
+            <location filename="../paquetero/ui/main_window.py" line="282" />
             <source>Columns</source>
             <translation>Columnas</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="288" />
+            <location filename="../paquetero/ui/main_window.py" line="290" />
             <source>Palette</source>
             <translation>Paleta</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="291" />
+            <location filename="../paquetero/ui/main_window.py" line="293" />
             <source>Command palette (Ctrl+K)</source>
             <translation>Paleta de comandos (Ctrl+K)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="297" />
+            <location filename="../paquetero/ui/main_window.py" line="299" />
             <source>Console</source>
             <translation>Consola</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="300" />
+            <location filename="../paquetero/ui/main_window.py" line="302" />
             <source>Show or hide dnf5 console (Ctrl+L)</source>
             <translation>Mostrar u ocultar consola dnf5 (Ctrl+L)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="333" />
+            <location filename="../paquetero/ui/main_window.py" line="335" />
             <source>An offline update is scheduled to apply on the next reboot.</source>
             <translation>Hay una actualización offline programada para aplicarse en el próximo reinicio.</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="339" />
+            <location filename="../paquetero/ui/main_window.py" line="341" />
             <source>Manage offline...</source>
             <translation>Gestionar offline...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="387" />
+            <location filename="../paquetero/ui/main_window.py" line="389" />
             <source>Ready</source>
             <translation>Listo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="532" />
+            <location filename="../paquetero/ui/main_window.py" line="534" />
             <source>Select Local Package File</source>
             <translation>Seleccionar archivo de paquete local</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="534" />
+            <location filename="../paquetero/ui/main_window.py" line="536" />
             <source>Package files (*.rpm *.flatpak *.flatpakref);;RPM packages (*.rpm);;Flatpak files (*.flatpak *.flatpakref)</source>
             <translation>Archivos de paquete (*.rpm *.flatpak *.flatpakref);;Paquetes RPM (*.rpm);;Archivos Flatpak (*.flatpak *.flatpakref)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="605" />
+            <location filename="../paquetero/ui/main_window.py" line="607" />
             <source>Resolving transaction dependencies...</source>
             <translation>Resolviendo dependencias de la transacción...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="610" />
+            <location filename="../paquetero/ui/main_window.py" line="612" />
             <source>Resolution error</source>
             <translation>Error de resolución</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="916" />
+            <location filename="../paquetero/ui/main_window.py" line="663" />
+            <source>Paquetero — Offline Update Scheduled</source>
+            <translation>Paquetero — Actualización offline programada</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/main_window.py" line="664" />
+            <source>Updates have been downloaded and scheduled. They will be applied on the next reboot.</source>
+            <translation>Las actualizaciones se descargaron y programaron. Se aplicarán en el próximo reinicio.</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/main_window.py" line="667" />
+            <source>Offline update scheduled: updates will be applied on the next reboot.</source>
+            <translation>Actualización offline programada: las actualizaciones se aplicarán en el próximo reinicio.</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/main_window.py" line="933" />
             <source>Loading catalog...</source>
             <translation>Cargando catálogo...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="965" />
+            <location filename="../paquetero/ui/main_window.py" line="993" />
             <source>Filter updated</source>
             <translation>Filtro actualizado</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="992" />
+            <location filename="../paquetero/ui/main_window.py" line="1020" />
             <source>Searching in backend...</source>
             <translation>Buscando en el backend...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="527" />
+            <location filename="../paquetero/ui/main_window.py" line="529" />
             <source>No pending upgradable packages to mark.</source>
             <translation>No hay paquetes actualizables pendientes de marcar.</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="782" />
+            <location filename="../paquetero/ui/main_window.py" line="799" />
             <source>Apply pending changes</source>
             <translation>Aplicar cambios pendientes</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="782" />
-            <location filename="../paquetero/ui/main_window.py" line="783" />
-            <location filename="../paquetero/ui/main_window.py" line="784" />
             <location filename="../paquetero/ui/main_window.py" line="799" />
+            <location filename="../paquetero/ui/main_window.py" line="800" />
+            <location filename="../paquetero/ui/main_window.py" line="801" />
+            <location filename="../paquetero/ui/main_window.py" line="816" />
             <source>Queue</source>
             <translation>Cola</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="783" />
+            <location filename="../paquetero/ui/main_window.py" line="800" />
             <source>Mark all upgrades</source>
             <translation>Marcar todas las actualizaciones</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="784" />
+            <location filename="../paquetero/ui/main_window.py" line="801" />
             <source>Install local .rpm / .flatpak file...</source>
             <translation>Instalar archivo local .rpm / .flatpak...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="785" />
+            <location filename="../paquetero/ui/main_window.py" line="802" />
             <source>Manage groups and environments (comps)</source>
             <translation>Gestionar grupos y entornos (comps)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="785" />
-            <location filename="../paquetero/ui/main_window.py" line="786" />
-            <location filename="../paquetero/ui/main_window.py" line="790" />
-            <location filename="../paquetero/ui/main_window.py" line="794" />
-            <location filename="../paquetero/ui/main_window.py" line="795" />
-            <location filename="../paquetero/ui/main_window.py" line="796" />
-            <location filename="../paquetero/ui/main_window.py" line="797" />
-            <location filename="../paquetero/ui/main_window.py" line="798" />
-            <location filename="../paquetero/ui/main_window.py" line="800" />
+            <location filename="../paquetero/ui/main_window.py" line="802" />
+            <location filename="../paquetero/ui/main_window.py" line="803" />
+            <location filename="../paquetero/ui/main_window.py" line="807" />
+            <location filename="../paquetero/ui/main_window.py" line="811" />
+            <location filename="../paquetero/ui/main_window.py" line="812" />
+            <location filename="../paquetero/ui/main_window.py" line="813" />
+            <location filename="../paquetero/ui/main_window.py" line="814" />
+            <location filename="../paquetero/ui/main_window.py" line="815" />
+            <location filename="../paquetero/ui/main_window.py" line="817" />
             <source>System</source>
             <translation>Sistema</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="786" />
+            <location filename="../paquetero/ui/main_window.py" line="803" />
             <source>Manage repositories, COPR and Flatpak remotes</source>
             <translation>Gestionar repositorios, COPR y remotos Flatpak</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="789" />
+            <location filename="../paquetero/ui/main_window.py" line="806" />
             <source>Manage Flatpak remotes (Flathub, user/system)</source>
             <translation>Gestionar remotos Flatpak (Flathub, usuario/sistema)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="794" />
+            <location filename="../paquetero/ui/main_window.py" line="811" />
             <source>View security advisories &amp; errata (CVE)</source>
             <translation>Ver avisos de seguridad y errata (CVE)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="795" />
+            <location filename="../paquetero/ui/main_window.py" line="812" />
             <source>Transaction history (undo/redo)</source>
             <translation>Historial de transacciones (deshacer/rehacer)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="796" />
+            <location filename="../paquetero/ui/main_window.py" line="813" />
             <source>Manage offline updates</source>
             <translation>Gestionar actualizaciones offline</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="797" />
+            <location filename="../paquetero/ui/main_window.py" line="814" />
             <source>Clean unneeded packages (Autoremove)</source>
             <translation>Limpiar paquetes no necesarios (Autoremove)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="798" />
+            <location filename="../paquetero/ui/main_window.py" line="815" />
             <source>Version locks (versionlock)</source>
             <translation>Bloqueo de versiones (versionlock)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="799" />
+            <location filename="../paquetero/ui/main_window.py" line="816" />
             <source>Inspect change queue</source>
             <translation>Ver cola de cambios</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="800" />
+            <location filename="../paquetero/ui/main_window.py" line="817" />
             <source>Preferences (light/dark theme)</source>
             <translation>Preferencias (tema claro/oscuro)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="801" />
+            <location filename="../paquetero/ui/main_window.py" line="818" />
             <source>About Paquetero</source>
             <translation>Acerca de Paquetero</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="801" />
+            <location filename="../paquetero/ui/main_window.py" line="818" />
             <source>Help</source>
             <translation>Ayuda</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="802" />
+            <location filename="../paquetero/ui/main_window.py" line="819" />
             <source>Reload catalog</source>
             <translation>Recargar catálogo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="802" />
+            <location filename="../paquetero/ui/main_window.py" line="819" />
             <source>Catalog</source>
             <translation>Catálogo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="803" />
+            <location filename="../paquetero/ui/main_window.py" line="820" />
             <source>Search packages</source>
             <translation>Buscar paquetes</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="803" />
-            <location filename="../paquetero/ui/main_window.py" line="807" />
-            <location filename="../paquetero/ui/main_window.py" line="814" />
-            <location filename="../paquetero/ui/main_window.py" line="821" />
+            <location filename="../paquetero/ui/main_window.py" line="820" />
+            <location filename="../paquetero/ui/main_window.py" line="824" />
+            <location filename="../paquetero/ui/main_window.py" line="831" />
+            <location filename="../paquetero/ui/main_window.py" line="838" />
             <source>Search</source>
             <translation>Búsqueda</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="806" />
+            <location filename="../paquetero/ui/main_window.py" line="823" />
             <source>Switch search mode to: File</source>
             <translation>Cambiar búsqueda a: Archivo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="813" />
+            <location filename="../paquetero/ui/main_window.py" line="830" />
             <source>Switch search mode to: Provides</source>
             <translation>Cambiar búsqueda a: Qué provee</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="820" />
+            <location filename="../paquetero/ui/main_window.py" line="837" />
             <source>Switch search mode to: Name &amp; summary</source>
             <translation>Cambiar búsqueda a: Nombre y resumen</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="827" />
+            <location filename="../paquetero/ui/main_window.py" line="844" />
             <source>Show only upgradable packages</source>
             <translation>Mostrar solo paquetes actualizables</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="828" />
-            <location filename="../paquetero/ui/main_window.py" line="835" />
-            <location filename="../paquetero/ui/main_window.py" line="842" />
-            <location filename="../paquetero/ui/main_window.py" line="849" />
+            <location filename="../paquetero/ui/main_window.py" line="845" />
+            <location filename="../paquetero/ui/main_window.py" line="852" />
             <location filename="../paquetero/ui/main_window.py" line="859" />
-            <location filename="../paquetero/ui/main_window.py" line="880" />
+            <location filename="../paquetero/ui/main_window.py" line="866" />
+            <location filename="../paquetero/ui/main_window.py" line="876" />
+            <location filename="../paquetero/ui/main_window.py" line="897" />
             <source>Filters</source>
             <translation>Filtros</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="834" />
+            <location filename="../paquetero/ui/main_window.py" line="851" />
             <source>Filter source: RPM packages only</source>
             <translation>Filtrar origen: solo paquetes RPM</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="841" />
+            <location filename="../paquetero/ui/main_window.py" line="858" />
             <source>Filter source: Flatpak apps only</source>
             <translation>Filtrar origen: solo aplicaciones Flatpak</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="848" />
+            <location filename="../paquetero/ui/main_window.py" line="865" />
             <source>Toggle Flatpak runtimes visibility</source>
             <translation>Mostrar u ocultar runtimes Flatpak</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="858" />
+            <location filename="../paquetero/ui/main_window.py" line="875" />
             <source>Show only installed packages</source>
             <translation>Mostrar solo paquetes instalados</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="865" />
+            <location filename="../paquetero/ui/main_window.py" line="882" />
             <source>Filter architecture i686 (32-bit)</source>
             <translation>Filtrar arquitectura i686 (32 bits)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="866" />
-            <location filename="../paquetero/ui/main_window.py" line="873" />
+            <location filename="../paquetero/ui/main_window.py" line="883" />
+            <location filename="../paquetero/ui/main_window.py" line="890" />
             <source>Architecture</source>
             <translation>Arquitectura</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="872" />
+            <location filename="../paquetero/ui/main_window.py" line="889" />
             <source>Filter architecture x86_64</source>
             <translation>Filtrar arquitectura x86_64</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="879" />
+            <location filename="../paquetero/ui/main_window.py" line="896" />
             <source>Reset all filters</source>
             <translation>Restablecer todos los filtros</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="886" />
+            <location filename="../paquetero/ui/main_window.py" line="903" />
             <source>Show or hide dnf5 console</source>
             <translation>Mostrar u ocultar consola dnf5</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="887" />
+            <location filename="../paquetero/ui/main_window.py" line="904" />
             <source>View</source>
             <translation>Vista</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="893" />
+            <location filename="../paquetero/ui/main_window.py" line="910" />
             <source>Go back to previous package</source>
             <translation>Volver al paquete anterior</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="894" />
+            <location filename="../paquetero/ui/main_window.py" line="911" />
             <source>Navigation</source>
             <translation>Navegación</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="417" />
+            <location filename="../paquetero/ui/main_window.py" line="419" />
             <source>Command copied to clipboard</source>
             <translation>Comando copiado al portapapeles</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="510" />
+            <location filename="../paquetero/ui/main_window.py" line="512" />
             <source>Marked '{}' for {}</source>
             <translation>Marcado '{}' para {}</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="763" />
+            <location filename="../paquetero/ui/main_window.py" line="780" />
             <source>Group '{}' marked for {}</source>
             <translation>Grupo '{}' marcado para {}</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="919" />
+            <location filename="../paquetero/ui/main_window.py" line="936" />
             <source>Reading packages: {}...</source>
             <translation>Leyendo paquetes: {}...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="1036" />
+            <location filename="../paquetero/ui/main_window.py" line="1064" />
             <source>Showing {} of {} packages · Installed: {} · Upgradable: {}</source>
             <translation>Mostrando {} de {} paquetes · Instalados: {} · Actualizables: {}</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="491" />
+            <location filename="../paquetero/ui/main_window.py" line="493" />
             <source>Marked Flatpak '{}' ({}) for {}</source>
             <translation>Marcado Flatpak '{}' ({}) para {}</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="523" />
+            <location filename="../paquetero/ui/main_window.py" line="525" />
             <source>Marked {} upgradable packages.</source>
             <translation>Se marcaron {} paquetes actualizables.</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="560" />
+            <location filename="../paquetero/ui/main_window.py" line="562" />
             <source>Queued local package: {}</source>
             <translation>Paquete local encolado: {}</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="589" />
+            <location filename="../paquetero/ui/main_window.py" line="591" />
             <source>Queued local Flatpak: {}</source>
             <translation>Flatpak local encolado: {}</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="1029" />
+            <location filename="../paquetero/ui/main_window.py" line="1057" />
             <source>No packages match the current filters ({} in catalog) — try 'All' or clear the search box</source>
             <translation>Ningún paquete coincide con los filtros actuales ({} en catálogo) — prueba «Todos» o limpia la búsqueda</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="1075" />
+            <location filename="../paquetero/ui/main_window.py" line="1105" />
             <source>No package found providing '{}'</source>
             <translation>No se encontró un paquete proveedor para '{}'</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="1078" />
+            <location filename="../paquetero/ui/main_window.py" line="1108" />
             <source>No provider found for '{}'</source>
             <translation>Sin proveedor encontrado para '{}'</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="1095" />
+            <location filename="../paquetero/ui/main_window.py" line="1125" />
             <source>Package '{}' is not present in catalog</source>
             <translation>Paquete '{}' no presente en el catálogo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/main_window.py" line="986" />
+            <location filename="../paquetero/ui/main_window.py" line="1014" />
             <source>Local search: '{}'</source>
             <translation>Búsqueda local: '{}'</translation>
         </message>
@@ -1692,8 +1712,8 @@ Comando equivalente:
         </message>
         <message>
             <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="56" />
-            <source>Note: Paquetero never forces an automatic reboot. The prepared transaction will apply the next time you reboot the system.</source>
-            <translation>Nota: Paquetero nunca fuerza un reinicio automático. La transacción preparada se aplicará la próxima vez que reinicies el sistema.</translation>
+            <source>Note: The prepared transaction is scheduled via /system-update for systemd, GNOME, and KDE Plasma. It will apply automatically on the next reboot, or you can reboot immediately below.</source>
+            <translation>Nota: La transacción preparada queda programada mediante /system-update para systemd, GNOME y KDE Plasma. Se aplicará automáticamente en el próximo reinicio, o podés reiniciar ahora desde abajo.</translation>
         </message>
         <message>
             <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="68" />
@@ -1711,27 +1731,42 @@ Comando equivalente:
             <translation>Limpiar datos offline</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="84" />
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="83" />
+            <source>Reboot and apply now</source>
+            <translation>Reiniciar y aplicar ahora</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="90" />
             <source>Close</source>
             <translation>Cerrar</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="99" />
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="127" />
+            <source>Reboot and apply offline update</source>
+            <translation>Reiniciar y aplicar actualización offline</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="128" />
+            <source>Your computer will restart immediately to apply the scheduled updates. Continue?</source>
+            <translation>Tu equipo se reiniciará de inmediato para aplicar las actualizaciones programadas. ¿Continuar?</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="105" />
             <source>An offline transaction is prepared to be applied on the next reboot.</source>
             <translation>Hay una transacción offline preparada para aplicarse en el próximo reinicio.</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="109" />
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="115" />
             <source>No offline transactions are currently pending.</source>
             <translation>No hay transacciones offline pendientes actualmente.</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="110" />
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="116" />
             <source>Idle</source>
             <translation>Inactivo</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="101" />
+            <location filename="../paquetero/ui/dialogs/offline_dialog.py" line="107" />
             <source>Pending</source>
             <translation>Pendiente</translation>
         </message>
@@ -2029,67 +2064,67 @@ Comando equivalente:
             <translation>Apariencia e integración</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="37" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="42" />
             <source>Dark</source>
             <translation>Oscuro</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="37" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="42" />
             <source>Light</source>
             <translation>Claro</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="48" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="53" />
             <source>Follow system theme (auto-detect light or dark)</source>
             <translation>Automático según el sistema (claro u oscuro)</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="50" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="55" />
             <source>Light theme</source>
             <translation>Tema claro</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="51" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="56" />
             <source>Dark theme</source>
             <translation>Tema oscuro</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="70" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="75" />
             <source>Theme changes apply immediately and persist across sessions.</source>
             <translation>El cambio de tema se aplica al instante y se guarda entre sesiones.</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="77" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="82" />
             <source>Flatpak</source>
             <translation>Flatpak</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="81" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="86" />
             <source>Default installation scope when queuing Flatpak apps or .flatpakref files:</source>
             <translation>Ámbito de instalación predeterminado al encolar apps Flatpak o archivos .flatpakref:</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="87" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="92" />
             <source>System-wide (--system) — shared across all users</source>
             <translation>Todo el sistema (--system) — compartido entre todos los usuarios</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="90" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="95" />
             <source>Current user (--user) — stored in your home directory without administrator prompt</source>
             <translation>Usuario actual (--user) — guardado en tu carpeta personal sin solicitar contraseña de administrador</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="110" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="115" />
             <source>Apply and save</source>
             <translation>Aplicar y guardar</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="112" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="117" />
             <source>Cancel</source>
             <translation>Cancelar</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="39" />
+            <location filename="../paquetero/ui/dialogs/preferences_dialog.py" line="44" />
             <source>Detected desktop: &lt;b&gt;{}&lt;/b&gt; · Current system scheme: &lt;b&gt;{}&lt;/b&gt;</source>
             <translation>Entorno detectado: &lt;b&gt;{}&lt;/b&gt; · Esquema actual del sistema: &lt;b&gt;{}&lt;/b&gt;</translation>
         </message>
@@ -2498,79 +2533,150 @@ Comando equivalente:
     <context>
         <name>TransactionProgressDialog</name>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="21" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="28" />
             <source>Applying Transaction</source>
             <translation>Aplicando transacción</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="29" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="78" />
             <source>Starting transaction...</source>
             <translation>Iniciando transacción...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="51" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="109" />
             <source>Cancel download</source>
             <translation>Cancelar descarga</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="57" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="115" />
+            <source>Reboot and apply now</source>
+            <translation>Reiniciar y aplicar ahora</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="126" />
             <source>Close</source>
             <translation>Cerrar</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="66" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="135" />
             <source>Phase 1/4: Downloading packages</source>
             <translation>Fase 1/4: Descargando paquetes</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="67" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="136" />
             <source>Phase 2/4: Verifying signatures and files</source>
             <translation>Fase 2/4: Verificando firmas y archivos</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="68" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="137" />
             <source>Phase 3/4: Preparing RPM transaction</source>
             <translation>Fase 3/4: Preparando transacción RPM</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="69" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="138" />
             <source>Phase 4/4: Running RPM transaction</source>
             <translation>Fase 4/4: Ejecutando transacción RPM</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="70" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="139" />
             <source>Running scriptlets</source>
             <translation>Ejecutando scriptlets</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="71" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="140" />
             <source>Transaction completed</source>
             <translation>Transacción completada</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="72" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="141" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="215" />
             <source>Transaction canceled</source>
             <translation>Transacción cancelada</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="73" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="142" />
             <source>Transaction error</source>
             <translation>Error en la transacción</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="112" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="258" />
             <source>Requesting download cancellation...</source>
             <translation>Solicitando cancelación de descarga...</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="94" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="264" />
+            <source>Reboot and apply offline update</source>
+            <translation>Reiniciar y aplicar actualización offline</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="265" />
+            <source>Your computer will restart immediately to apply the scheduled updates. Continue?</source>
+            <translation>Tu equipo se reiniciará de inmediato para aplicar las actualizaciones programadas. ¿Continuar?</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="237" />
+            <source>Apply on next reboot (Close)</source>
+            <translation>Aplicar al reiniciar (Cerrar)</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="237" />
+            <source>Done — Close</source>
+            <translation>Listo — Cerrar</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="174" />
             <source>Cannot cancel once verification or the RPM transaction has started</source>
             <translation>No se puede cancelar una vez iniciada la verificación o transacción RPM</translation>
         </message>
         <message>
-            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="97" />
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="177" />
             <source>Cancel package download</source>
             <translation>Cancelar descarga de paquetes</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="182" />
+            <source>Offline Update Ready</source>
+            <translation>Actualización offline lista</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="182" />
+            <source>Transaction Completed</source>
+            <translation>Transacción completada</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="194" />
+            <source>Offline update ready for next reboot</source>
+            <translation>Actualización offline lista para el próximo reinicio</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="196" />
+            <source>Updates were downloaded and scheduled. You can reboot now to apply them, or close this dialog to apply them on the next reboot.</source>
+            <translation>Las actualizaciones se descargaron y programaron. Podés reiniciar ahora para aplicarlas o cerrar este diálogo para aplicarlas en el próximo reinicio.</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="202" />
+            <source>Transaction applied successfully</source>
+            <translation>Transacción aplicada con éxito</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="204" />
+            <source>All changes completed without errors. You can safely close this window.</source>
+            <translation>Todos los cambios finalizaron sin errores. Ya podés cerrar esta ventana.</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="207" />
+            <source>Transaction Canceled</source>
+            <translation>Transacción cancelada</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="218" />
+            <source>Transaction Error</source>
+            <translation>Error en la transacción</translation>
+        </message>
+        <message>
+            <location filename="../paquetero/ui/dialogs/progress_dialog.py" line="226" />
+            <source>Transaction finished with errors</source>
+            <translation>La transacción finalizó con errores</translation>
         </message>
     </context>
     <context>

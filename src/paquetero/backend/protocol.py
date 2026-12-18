@@ -265,3 +265,15 @@ class PackageBackend(Protocol):
     async def cancel_flatpak_transaction(self) -> tuple[bool, str]:
         """Solicita cancelación de la operación Flatpak en curso."""
         ...
+
+    async def refresh_session(self) -> None:
+        """Recarga la sesión del backend desde disco tras cambios en el sistema."""
+        ...
+
+    async def request_system_reboot(self) -> tuple[bool, str]:
+        """Solicita reiniciar el equipo (p. ej. para aplicar una actualización offline)."""
+        ...
+
+    async def notify_offline_scheduled(self, title: str, body: str) -> bool:
+        """Envía una notificación al escritorio indicando actualización offline programada."""
+        ...

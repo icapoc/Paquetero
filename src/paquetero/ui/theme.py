@@ -14,21 +14,17 @@ VALID_THEMES = ("system", "light", "dark")
 
 
 def detect_desktop_family() -> str:
-    """Identifica el entorno de escritorio activo ('gnome', 'kde' u 'other')."""
-    raw = " ".join(
-        filter(
-            None,
-            (
-                os.environ.get("XDG_CURRENT_DESKTOP", ""),
-                os.environ.get("XDG_SESSION_DESKTOP", ""),
-                os.environ.get("DESKTOP_SESSION", ""),
-            ),
-        )
-    ).lower()
-    if any(token in raw for token in ("gnome", "ubuntu", "unity", "budgie", "cinnamon", "pantheon")):
-        return "gnome"
-    if any(token in raw for token in ("kde", "plasma")):
-        return "kde"
+    """Identifica el entorno de escritorio activo ('gnome', 'kde', 'cosmic' u 'other')."""
+    for var in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"):
+        raw = os.environ.get(var, "").lower()
+        if not raw:
+            continue
+        if "cosmic" in raw:
+            return "cosmic"
+        if any(token in raw for token in ("gnome", "ubuntu", "unity", "budgie", "cinnamon", "pantheon")):
+            return "gnome"
+        if any(token in raw for token in ("kde", "plasma")):
+            return "kde"
     return "other"
 
 
@@ -227,44 +223,26 @@ def build_adwaita_dark_palette() -> QtGui.QPalette:
 
 
 def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
-    """Hoja de estilo limpia estilo GNOME/Adwaita y KDE moderna para bordes, barras y pestañas."""
+    """Hoja de estilo ligera limitada a widgets propios por objectName, respetando el QStyle nativo."""
+    accent = "#3584e4" if desktop == "gnome" else "#3daee9"
+    accent_hover = "#4a92ea" if dark else "#2974d1"
     if dark:
-        win_bg = "#1e1e1e" if desktop == "gnome" else "#232629"
-        header_bg = "#262626" if desktop == "gnome" else "#2b2f34"
-        surface_bg = "#242424" if desktop == "gnome" else "#1b1e20"
-        ctrl_bg = "#323232"
-        ctrl_hover = "#3d3d3d"
-        border = "#3c3c3c"
-        subtle_border = "#323232"
-        text_fg = "#f2f2f2"
-        muted_fg = "#a3a3a3"
-        accent = "#3584e4" if desktop == "gnome" else "#3daee9"
-        accent_hover = "#4a92ea"
+        border = "rgba(255, 255, 255, 0.14)"
+        subtle_border = "rgba(255, 255, 255, 0.08)"
         badge_bg = "rgba(255, 255, 255, 0.07)"
+        hover_bg = "rgba(255, 255, 255, 0.10)"
     else:
-        win_bg = "#fafafa" if desktop == "gnome" else "#eff0f1"
-        header_bg = "#f2f2f2" if desktop == "gnome" else "#e8eaec"
-        surface_bg = "#ffffff"
-        ctrl_bg = "#e8e8e8"
-        ctrl_hover = "#dcdcdc"
-        border = "#d5d5d5"
-        subtle_border = "#e4e4e4"
-        text_fg = "#2e3436"
-        muted_fg = "#6e6e6e"
-        accent = "#3584e4" if desktop == "gnome" else "#3daee9"
-        accent_hover = "#2974d1"
+        border = "rgba(0, 0, 0, 0.14)"
+        subtle_border = "rgba(0, 0, 0, 0.08)"
         badge_bg = "rgba(0, 0, 0, 0.05)"
+        hover_bg = "rgba(0, 0, 0, 0.08)"
 
     return f"""
-    QMainWindow {{
-        background-color: {win_bg};
-    }}
     QToolBar#MainToolBar {{
-        background-color: {header_bg};
         border: none;
         border-bottom: 1px solid {border};
         spacing: 4px;
-        padding: 6px 8px;
+        padding: 4px 8px;
     }}
     QToolBar#MainToolBar::separator {{
         background-color: {border};
@@ -272,150 +250,55 @@ def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
         margin: 4px 3px;
     }}
     QToolBar#MainToolBar QToolButton {{
-        background-color: transparent;
-        border: 1px solid transparent;
         border-radius: 6px;
         padding: 4px 7px;
-        color: {text_fg};
-    }}
-    QToolBar#MainToolBar QToolButton:hover {{
-        background-color: {ctrl_hover};
-        border-color: {border};
-    }}
-    QToolBar#MainToolBar QToolButton:pressed,
-    QToolBar#MainToolBar QToolButton:checked {{
-        background-color: {ctrl_bg};
-        border-color: {accent};
-    }}
-    QToolBar#MainToolBar QToolButton::menu-indicator {{
-        subcontrol-position: right center;
-        padding-right: 2px;
-    }}
-    QLineEdit, QComboBox {{
-        background-color: {surface_bg};
-        border: 1px solid {border};
-        border-radius: 7px;
-        padding: 5px 10px;
-        color: {text_fg};
-        min-height: 20px;
-    }}
-    QLineEdit:focus, QComboBox:focus {{
-        border: 1px solid {accent};
-    }}
-    QPushButton {{
-        background-color: {ctrl_bg};
-        border: 1px solid {border};
-        border-radius: 6px;
-        padding: 5px 12px;
-        color: {text_fg};
-    }}
-    QPushButton:hover {{
-        background-color: {ctrl_hover};
     }}
     QPushButton#PrimaryApplyButton {{
         background-color: {accent};
-        border-color: {accent};
+        border: 1px solid {accent};
+        border-radius: 6px;
+        padding: 5px 12px;
         color: #ffffff;
         font-weight: bold;
     }}
     QPushButton#PrimaryApplyButton:hover {{
         background-color: {accent_hover};
+        border-color: {accent_hover};
+    }}
+    QWidget#FilterSidebar {{
+        background-color: palette(alternate-base);
+        border-right: 1px solid {subtle_border};
     }}
     QTreeWidget#SidebarTree {{
-        background-color: transparent;
+        background-color: palette(alternate-base);
         border: none;
         outline: 0;
     }}
     QTreeWidget#SidebarTree::item {{
-        padding: 4px 6px;
-        border-radius: 6px;
+        padding: 3px 6px;
+        border-radius: 5px;
     }}
     QTreeWidget#SidebarTree::item:hover {{
-        background-color: {badge_bg};
-    }}
-    QWidget#FilterSidebar {{
-        background-color: {header_bg};
-        border-right: 1px solid {subtle_border};
-    }}
-    QTableView {{
-        background-color: {surface_bg};
-        border: none;
-        outline: 0;
-    }}
-    QHeaderView::section {{
-        background-color: {header_bg};
-        color: {muted_fg};
-        border: none;
-        border-bottom: 1px solid {border};
-        border-right: 1px solid {subtle_border};
-        padding: 5px 8px;
-        font-weight: 600;
-    }}
-    QTabWidget::pane {{
-        border: 1px solid {subtle_border};
-        border-radius: 7px;
-        background-color: {surface_bg};
-        top: -1px;
-    }}
-    QTabBar::tab {{
-        background-color: transparent;
-        color: {muted_fg};
-        padding: 7px 14px;
-        margin-right: 2px;
-        border-bottom: 2px solid transparent;
-        font-weight: 500;
-    }}
-    QTabBar::tab:hover {{
-        color: {text_fg};
-        background-color: {badge_bg};
-        border-top-left-radius: 6px;
-        border-top-right-radius: 6px;
-    }}
-    QTabBar::tab:selected {{
-        color: {text_fg};
-        font-weight: 600;
-        border-bottom: 2px solid {accent};
+        background-color: {hover_bg};
     }}
     QLabel#DetailBadge {{
         background-color: {badge_bg};
         border: 1px solid {subtle_border};
         border-radius: 10px;
         padding: 3px 10px;
-        color: {text_fg};
+        color: palette(window-text);
     }}
     QLabel#ModeBadge {{
         background-color: {badge_bg};
         border: 1px solid {subtle_border};
         border-radius: 10px;
         padding: 3px 10px;
-        color: {muted_fg};
+        color: palette(placeholder-text);
     }}
     QFrame#QueueBar {{
-        background-color: {header_bg};
+        background-color: palette(alternate-base);
         border: none;
         border-top: 1px solid {border};
-    }}
-    QSplitter::handle {{
-        background-color: {subtle_border};
-    }}
-    QStatusBar {{
-        background-color: {header_bg};
-        border-top: 1px solid {subtle_border};
-        color: {muted_fg};
-    }}
-    QGroupBox {{
-        border: 1px solid {border};
-        border-radius: 8px;
-        margin-top: 12px;
-        padding-top: 10px;
-        background-color: {surface_bg};
-    }}
-    QGroupBox::title {{
-        subcontrol-origin: margin;
-        left: 12px;
-        padding: 0 6px;
-        color: {text_fg};
-        font-weight: 600;
     }}
     """
 
@@ -426,38 +309,60 @@ def apply_theme(
     style: str | None = None,
     theme: str = "system",
 ) -> str:
-    """Aplica estilo, paleta claro/oscuro y QSS adaptado a GNOME o KDE. Devuelve 'light' o 'dark'."""
+    """Respeta el QStyle/paleta nativa del escritorio y aplica ajustes claro/oscuro."""
     ensure_icon_theme_paths()
     desktop = detect_desktop_family()
     available_styles = {s.lower(): s for s in QtWidgets.QStyleFactory.keys()}
     is_offscreen = os.environ.get("QT_QPA_PLATFORM") == "offscreen"
 
+    native_style = app.property("_paquetero_native_style")
+    if not isinstance(native_style, str) or not native_style:
+        native_style = app.style().objectName() if app.style() is not None else ""
+        app.setProperty("_paquetero_native_style", native_style)
+
+    native_pal = app.property("_paquetero_native_palette")
+    if not isinstance(native_pal, QtGui.QPalette):
+        native_pal = QtGui.QPalette(app.palette())
+        app.setProperty("_paquetero_native_palette", native_pal)
+
     if style and style.lower() in available_styles:
         app.setStyle(available_styles[style.lower()])
-    elif style is None and not is_offscreen:
-        if desktop == "gnome" and "fusion" in available_styles:
-            app.setStyle(available_styles["fusion"])
-        elif desktop == "kde" and "breeze" in available_styles:
-            app.setStyle(available_styles["breeze"])
-        elif "fusion" in available_styles and app.style().objectName().lower() not in ("breeze", "fusion"):
-            app.setStyle(available_styles["fusion"])
     elif is_offscreen and style is None and "fusion" in available_styles:
         app.setStyle(available_styles["fusion"])
+    elif style is None:
+        current_style = app.style().objectName().lower() if app.style() is not None else ""
+        if current_style in ("", "windows"):
+            if "breeze" in available_styles:
+                app.setStyle(available_styles["breeze"])
+            elif "fusion" in available_styles:
+                app.setStyle(available_styles["fusion"])
+        elif native_style.lower() in available_styles and current_style != native_style.lower():
+            app.setStyle(available_styles[native_style.lower()])
 
     resolved = theme if theme in ("light", "dark") else detect_system_color_scheme(app)
-    if desktop == "gnome" or (style and style.lower() == "fusion"):
-        palette = build_adwaita_dark_palette() if resolved == "dark" else build_adwaita_light_palette()
+    native_matches_scheme = is_dark_palette(native_pal) == (resolved == "dark")
+
+    if theme == "system" and style is None and not is_offscreen and native_matches_scheme:
+        app.setPalette(native_pal)
     else:
-        palette = build_breeze_dark_palette() if resolved == "dark" else build_breeze_light_palette()
-    app.setPalette(palette)
+        if desktop == "gnome" or (style and style.lower() == "fusion"):
+            palette = build_adwaita_dark_palette() if resolved == "dark" else build_adwaita_light_palette()
+        else:
+            palette = build_breeze_dark_palette() if resolved == "dark" else build_breeze_light_palette()
+        app.setPalette(palette)
 
     dark = resolved == "dark"
-    if desktop == "gnome":
-        QtGui.QIcon.setThemeName("Adwaita")
-        QtGui.QIcon.setFallbackThemeName("breeze-dark" if dark else "breeze")
-    else:
-        QtGui.QIcon.setThemeName("breeze-dark" if dark else "breeze")
+    if not QtGui.QIcon.themeName():
+        if desktop == "gnome":
+            QtGui.QIcon.setThemeName("Adwaita")
+        else:
+            QtGui.QIcon.setThemeName("breeze-dark" if dark else "breeze")
+
+    active_icon_theme = QtGui.QIcon.themeName().lower()
+    if "breeze" in active_icon_theme:
         QtGui.QIcon.setFallbackThemeName("Adwaita")
+    else:
+        QtGui.QIcon.setFallbackThemeName("breeze-dark" if dark else "breeze")
 
     app.setStyleSheet(build_app_stylesheet(dark=dark, desktop=desktop))
     return resolved

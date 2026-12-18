@@ -198,6 +198,20 @@ class Dnf5DbusClient:
             self._session_path = None
         return bool(success)
 
+    async def base_reset(self) -> tuple[bool, str]:
+        """Reinicia el estado interno de Base en la sesión actual."""
+        session = self._require_session()
+        success, error_msg = await self._call(session, IFACE_BASE, "reset")
+        return bool(success), str(error_msg)
+
+    async def reopen_session(self) -> str:
+        """Cierra y reabre la sesión D-Bus para recargar @System y repositorios desde disco."""
+        if self._session_path is not None and self.is_connected:
+            with contextlib.suppress(Exception):
+                await self.close_session()
+        self._session_path = None
+        return await self.open_session(load_system_repo=True, load_available_repos=True)
+
     async def list_packages(self, options: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
         """Consulta paquetes directamente por D-Bus (adecuado para consultas filtradas pequeñas)."""
         session = self._require_session()

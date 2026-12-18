@@ -75,11 +75,12 @@ class CatalogService(QtCore.QObject):
                 fut.cancel()
             setattr(self, attr, None)
 
-    def load_catalog(self, *, use_cache_first: bool = False) -> None:
+    def load_catalog(self, *, use_cache_first: bool = False, force_refresh: bool = False) -> None:
         """Carga paquetes, repositorios, grupos y paquetes no necesarios en segundo plano."""
         if self._load_future is not None and not self._load_future.done():
             self._load_future.cancel()
 
+        self._cache.clear_details()
         self.loading_started.emit()
         self.log_emitted.emit(
             "Loading packages, repositories, and groups catalog...",
@@ -92,7 +93,10 @@ class CatalogService(QtCore.QObject):
                 self.catalog_ready.emit(cached, [], [])
 
         async def _work(emit_progress):
-            await self._backend.connect()
+            if force_refresh:
+                await self._backend.refresh_session()
+            else:
+                await self._backend.connect()
             seen = 0
 
             def _on_chunk(batch: list[PackageSummary]) -> None:

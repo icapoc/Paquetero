@@ -624,6 +624,9 @@ class MockBackend:
         self._flatpak_summaries: list[PackageSummary] = []
         self._flatpak_details_by_key: dict[tuple[str, str, str, str], PackageDetail] = {}
         self._flatpak_cancel_requested = False
+        self._refresh_count = 0
+        self._reboot_requested = False
+        self._sent_notifications: list[tuple[str, str]] = []
         self._build_dataset()
 
     def _build_dataset(self) -> None:
@@ -2382,3 +2385,15 @@ class MockBackend:
     async def cancel_flatpak_transaction(self) -> tuple[bool, str]:
         self._flatpak_cancel_requested = True
         return True, "Flatpak operation cancellation requested."
+
+    async def refresh_session(self) -> None:
+        self._refresh_count += 1
+        self._connected = True
+
+    async def request_system_reboot(self) -> tuple[bool, str]:
+        self._reboot_requested = True
+        return True, "System reboot requested (simulation mode)."
+
+    async def notify_offline_scheduled(self, title: str, body: str) -> bool:
+        self._sent_notifications.append((title, body))
+        return True

@@ -116,6 +116,13 @@ def _split_tsv(line: str, expected: int) -> list[str]:
     return [p.strip() for p in parts[:expected]]
 
 
+def _summarize_refs(refs: Sequence[str], max_items: int = 3) -> str:
+    if len(refs) <= max_items:
+        return ", ".join(refs)
+    head = ", ".join(refs[:max_items])
+    return f"{len(refs)} items ({head}, ...)"
+
+
 class FlatpakCliAdapter:
     """Construye, parsea y ejecuta comandos `flatpak` de forma segura."""
 
@@ -224,7 +231,7 @@ class FlatpakCliAdapter:
         return CliCommandSpec(
             argv=self._plain(args),
             requires_root=True,
-            description=f"Install Flatpak ({scope}): {', '.join(refs)}",
+            description=f"Install Flatpak ({scope}): {_summarize_refs(refs)}",
         )
 
     def build_install_local_cmd(self, path: str, *, scope: str = "system") -> CliCommandSpec:
@@ -246,7 +253,7 @@ class FlatpakCliAdapter:
         return CliCommandSpec(
             argv=self._plain(args),
             requires_root=True,
-            description=f"Update Flatpak ({scope}): {', '.join(refs) if refs else 'all'}",
+            description=f"Update Flatpak ({scope}): {_summarize_refs(refs) if refs else 'all'}",
         )
 
     def build_uninstall_cmd(
@@ -265,7 +272,7 @@ class FlatpakCliAdapter:
         return CliCommandSpec(
             argv=self._plain(args),
             requires_root=True,
-            description=f"Uninstall Flatpak ({scope}): {', '.join(refs)}",
+            description=f"Uninstall Flatpak ({scope}): {_summarize_refs(refs)}",
         )
 
     def build_remote_add_cmd(

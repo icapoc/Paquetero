@@ -1,7 +1,7 @@
 %global app_id io.github.paquetero.Paquetero
 
 Name:           paquetero
-Version:        0.2.0
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        Graphical RPM and Flatpak package manager for Fedora over dnf5daemon
 
@@ -96,6 +96,14 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=%{buildroot}%{python3_sitelib} \
 %{_datadir}/paquetero/
 
 %changelog
+* Fri Dec 18 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.2.1-1
+- Reopen dnf5daemon-server D-Bus session and clear detail cache after transactions and reload so search results and upgradable lists update immediately
+- Add highlighted completion banner and primary green Close button in the Applying Transaction progress dialog
+- Schedule /system-update for offline updates, offer "Reboot and apply now", and send GNOME/Plasma desktop notifications when deferred
+- Respect native Qt 6 desktop styles and palettes on GNOME, COSMIC, and KDE Plasma with scoped QSS and fixed sidebar scrollbar background
+- Constrain progress dialog maximum width with elided detail text and compact Flatpak batch descriptions
+- Add developer contact (icapoc@gmail.com) in the About dialog
+
 * Wed Dec 16 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.2.0-1
 - Add unified Flatpak support alongside RPM in the catalog and Synaptic queue
 - Support --system and --user scopes, runtime visibility toggle, and default scope preference

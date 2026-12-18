@@ -230,3 +230,27 @@ class SystemService(QtCore.QObject):
             ),
             on_error=lambda exc: self.operation_finished.emit(False, f"Failed to change install reason: {exc}"),
         )
+
+    def reboot_for_offline_update(self) -> None:
+        """Solicita reiniciar el sistema para aplicar la actualización offline programada."""
+        cmd = "systemctl reboot"
+        self.log_emitted.emit("Requesting system reboot to apply offline update...", cmd)
+
+        async def _work() -> tuple[bool, str]:
+            return await self._backend.request_system_reboot()
+
+        self._bridge.submit(
+            _work(),
+            on_success=lambda res: (
+                self.log_emitted.emit(res[1], cmd),
+                self.operation_finished.emit(bool(res[0]), res[1]),
+            ),
+            on_error=lambda exc: self.operation_finished.emit(False, f"Reboot request failed: {exc}"),
+        )
+
+    def notify_offline_scheduled(self, title: str, body: str) -> None:
+        """Envía una notificación al escritorio (GNOME/Plasma) sobre el update offline."""
+        async def _work() -> bool:
+            return await self._backend.notify_offline_scheduled(title, body)
+
+        self._bridge.submit(_work())

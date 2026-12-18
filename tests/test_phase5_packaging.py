@@ -120,6 +120,7 @@ class Phase5PackagingTests(unittest.TestCase):
         self.assertIn("Paquetero", joined)
         self.assertIn(__version__, joined)
         self.assertIn(__app_id__, joined)
+        self.assertIn("icapoc@gmail.com", joined)
         self.assertIn("GPL-3.0-or-later", joined)
         dlg.close()
 

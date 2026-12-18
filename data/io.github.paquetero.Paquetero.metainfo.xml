@@ -52,6 +52,20 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.1" date="2026-12-18">
+      <description>
+        <p>Post-transaction refresh, offline update UX improvements, and native desktop theming polish.</p>
+        <p xml:lang="es">Refresco automático tras transacciones, mejoras en actualizaciones offline y pulido visual con estilos nativos de escritorio.</p>
+        <ul>
+          <li>Reload the dnf5daemon-server D-Bus session and detail cache after transactions so search results and upgradable package lists update immediately.</li>
+          <li>Added completion banner and highlighted Close button in the progress dialog, plus "Reboot and apply now" and desktop notifications for offline updates.</li>
+          <li>Preserved native Qt 6 styles and palettes on GNOME, COSMIC, and KDE Plasma, fixed sidebar scrollbar background, constrained progress dialog width, and added developer info in About.</li>
+          <li xml:lang="es">Recarga de la sesión D-Bus de dnf5daemon-server y caché de detalle tras transacciones para actualizar al instante búsquedas y listas de actualizaciones.</li>
+          <li xml:lang="es">Banner de finalización y botón de cierre resaltado en el diálogo de progreso, junto con "Reiniciar y aplicar ahora" y notificaciones de escritorio para updates offline.</li>
+          <li xml:lang="es">Respeto por estilos y paletas Qt 6 nativas en GNOME, COSMIC y KDE Plasma, fondo corregido del scroll lateral, ancho acotado del diálogo de progreso y contacto del desarrollador en Acerca de.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-16">
       <description>
         <p>Added unified Flatpak support alongside RPM: system and user scopes, sandbox permissions tab, mixed RPM+Flatpak transaction queue, .flatpak/.flatpakref installs, and Flatpak remotes management.</p>
