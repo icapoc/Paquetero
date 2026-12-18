@@ -37,21 +37,37 @@
     <screenshot type="default">
       <caption>Unified RPM and Flatpak catalog with light theme</caption>
       <caption xml:lang="es">Catálogo unificado RPM y Flatpak con tema claro</caption>
-      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v020_main_light.png</image>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v022_main_light.png</image>
     </screenshot>
     <screenshot>
       <caption>Flatpak permissions inspector and mixed transaction queue with dark theme</caption>
       <caption xml:lang="es">Inspector de permisos Flatpak y cola mixta con tema oscuro</caption>
-      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v020_main_dark.png</image>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v022_main_dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Flatpak remotes management dialog</caption>
       <caption xml:lang="es">Diálogo de gestión de remotos Flatpak</caption>
-      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v020_flatpak_remotes.png</image>
+      <image>https://raw.githubusercontent.com/icapoc/paquetero/main/docs/screenshots/v022_flatpak_remotes.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.2" date="2026-12-18">
+      <description>
+        <p>GNOME toolbar theming and typography fixes, streamlined Tools menu, and cleaner window layout.</p>
+        <p xml:lang="es">Correcciones de tema y tipografía en GNOME, menú Herramientas simplificado y diseño de ventana más limpio.</p>
+        <ul>
+          <li>Moved the main toolbar out of QMainWindow's Breeze ToolsArea and applied explicit palette colors so it follows light and dark themes properly.</li>
+          <li>Applied GNOME's desktop UI font (Adwaita Sans) via gsettings and prevented Qt 6 fallback to monospace (Adwaita Mono), including HTML descriptions.</li>
+          <li>Show "Upgrade all" only when upgradable packages are available, move Groups, Repositories, Columns, and Command Palette into the Tools menu, and fix the Groups icon background.</li>
+          <li>Dropped stale QMainWindow window/state restoration to remove the empty vertical gap between the titlebar and toolbar.</li>
+          <li xml:lang="es">Se movió la barra principal fuera de ToolsArea de Breeze y se aplicaron colores explícitos de paleta para que siga correctamente los temas claro y oscuro.</li>
+          <li xml:lang="es">Se aplica la tipografía de escritorio de GNOME (Adwaita Sans) mediante gsettings y se evita el respaldo monoespaciado (Adwaita Mono), incluso en descripciones HTML.</li>
+          <li xml:lang="es">El botón "Actualizar todo" solo aparece si hay actualizaciones; Grupos, Repositorios, Columnas y Paleta pasan al menú Herramientas y se corrigió el fondo del ícono de Grupos.</li>
+          <li xml:lang="es">Se eliminó la restauración obsoleta de window/state para quitar el espacio vacío entre la barra de título y la barra de botones.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-18">
       <description>
         <p>Post-transaction refresh, offline update UX improvements, and native desktop theming polish.</p>

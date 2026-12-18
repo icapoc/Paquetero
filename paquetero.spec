@@ -1,7 +1,7 @@
 %global app_id io.github.paquetero.Paquetero
 
 Name:           paquetero
-Version:        0.2.1
+Version:        0.2.2
 Release:        1%{?dist}
 Summary:        Graphical RPM and Flatpak package manager for Fedora over dnf5daemon
 
@@ -96,6 +96,13 @@ QT_QPA_PLATFORM=offscreen PYTHONPATH=%{buildroot}%{python3_sitelib} \
 %{_datadir}/paquetero/
 
 %changelog
+* Fri Dec 18 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.2.2-1
+- Fix toolbar staying dark under GNOME/Breeze by moving MainToolBar out of QMainWindow's ToolsArea and applying explicit theme palette colors
+- Apply GNOME's desktop UI font (Adwaita Sans) via gsettings and prevent fallback to monospace (Adwaita Mono), including DetailPanel HTML descriptions
+- Show "Upgrade all" toolbar button only when upgradable packages are available
+- Streamline the main toolbar by moving Groups, Repositories, Columns submenu, and Command Palette into the Tools menu, and fix the Groups icon background
+- Eliminate stale QMainWindow window/state top gap between the titlebar and toolbar
+
 * Fri Dec 18 2026 Paquetero Contributors <paquetero@users.noreply.github.com> - 0.2.1-1
 - Reopen dnf5daemon-server D-Bus session and clear detail cache after transactions and reload so search results and upgradable lists update immediately
 - Add highlighted completion banner and primary green Close button in the Applying Transaction progress dialog

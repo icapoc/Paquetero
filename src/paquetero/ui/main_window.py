@@ -157,6 +157,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def _build_toolbar(self) -> None:
         toolbar = QtWidgets.QToolBar(_tr("Main Toolbar"), self)
         toolbar.setObjectName("MainToolBar")
+        toolbar.setAutoFillBackground(True)
+        toolbar.setBackgroundRole(QtGui.QPalette.ColorRole.Window)
         toolbar.setMovable(False)
         toolbar.setFloatable(False)
         toolbar.setIconSize(QtCore.QSize(18, 18))
@@ -166,7 +168,6 @@ class MainWindow(QtWidgets.QMainWindow):
         toggle_act.setVisible(False)
         toggle_act.setEnabled(False)
         self._main_toolbar = toolbar
-        self.addToolBar(toolbar)
 
         self._search_edit = QtWidgets.QLineEdit()
         self._search_edit.setPlaceholderText(_tr("Search packages... (Ctrl+F)"))
@@ -191,6 +192,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self,
         )
         self._upgrade_all_action.setToolTip(_tr("Mark all available package upgrades (Ctrl+Shift+U)"))
+        self._upgrade_all_action.setVisible(False)
         self._upgrade_all_action.triggered.connect(self.mark_all_upgrades)
         toolbar.addAction(self._upgrade_all_action)
 
@@ -203,68 +205,82 @@ class MainWindow(QtWidgets.QMainWindow):
         self._install_rpm_action.triggered.connect(self.prompt_local_rpm)
         toolbar.addAction(self._install_rpm_action)
 
-        self._comps_action = QtGui.QAction(
-            get_theme_icon(("package-x-generic", "applications-other")),
-            _tr("Groups"),
-            self,
-        )
-        self._comps_action.setToolTip(_tr("Manage comps groups and environments (Ctrl+G)"))
-        self._comps_action.triggered.connect(self.open_comps_dialog)
-        toolbar.addAction(self._comps_action)
-
-        self._repos_action = QtGui.QAction(
-            get_theme_icon(("folder-remote", "network-server")),
-            _tr("Repositories"),
-            self,
-        )
-        self._repos_action.setToolTip(_tr("Manage RPM repositories, cache, and COPR (Ctrl+R)"))
-        self._repos_action.triggered.connect(self.open_repos_dialog)
-        toolbar.addAction(self._repos_action)
-
         self._tools_btn = QtWidgets.QToolButton()
         self._tools_btn.setText(_tr("Tools"))
         self._tools_btn.setIcon(get_theme_icon(("preferences-system", "configure", "emblem-system")))
         self._tools_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         self._tools_btn.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        tools_menu = QtWidgets.QMenu(self._tools_btn)
-        tools_menu.addAction(
+        self._tools_menu = QtWidgets.QMenu(self._tools_btn)
+
+        self._comps_action = QtGui.QAction(
+            get_theme_icon(("view-group", "applications-other", "view-grid-symbolic")),
+            f"{_tr('Groups')} (Ctrl+G)",
+            self,
+        )
+        self._comps_action.setToolTip(_tr("Manage comps groups and environments (Ctrl+G)"))
+        self._comps_action.triggered.connect(self.open_comps_dialog)
+        self._tools_menu.addAction(self._comps_action)
+
+        self._repos_action = QtGui.QAction(
+            get_theme_icon(("folder-remote", "network-server")),
+            f"{_tr('Repositories')} (Ctrl+R)",
+            self,
+        )
+        self._repos_action.setToolTip(_tr("Manage RPM repositories, cache, and COPR (Ctrl+R)"))
+        self._repos_action.triggered.connect(self.open_repos_dialog)
+        self._tools_menu.addAction(self._repos_action)
+
+        self._tools_menu.addSeparator()
+        self._tools_menu.addAction(
             get_theme_icon(("security-high", "security-high-symbolic", "dialog-warning")),
             _tr("Security Advisories and Errata (Ctrl+E)"),
             self.open_advisories_dialog,
         )
-        tools_menu.addAction(
+        self._tools_menu.addAction(
             get_theme_icon(("view-history", "document-open-recent", "edit-undo")),
             _tr("Transaction History (Ctrl+H)"),
             self.open_history_dialog,
         )
-        tools_menu.addAction(
+        self._tools_menu.addAction(
             get_theme_icon(("system-reboot", "system-restart", "view-refresh")),
             _tr("Offline Updates..."),
             self.open_offline_dialog,
         )
-        tools_menu.addSeparator()
-        tools_menu.addAction(
+        self._tools_menu.addSeparator()
+        self._tools_menu.addAction(
             get_theme_icon(("edit-clear-history", "edit-clear-all", "edit-clear")),
             _tr("Clean Unneeded Packages (Autoremove)..."),
             self.open_autoremove_dialog,
         )
-        tools_menu.addAction(
+        self._tools_menu.addAction(
             get_theme_icon(("object-locked", "changes-prevent", "system-lock-screen")),
             _tr("Version Locks (versionlock)..."),
             self.open_versionlock_dialog,
         )
-        tools_menu.addSeparator()
-        tools_menu.addAction(
+        self._tools_menu.addSeparator()
+
+        self._palette_action = QtGui.QAction(
+            get_theme_icon(("edit-find", "edit-find-symbolic")),
+            _tr("Command palette (Ctrl+K)"),
+            self,
+        )
+        self._palette_action.setToolTip(_tr("Command palette (Ctrl+K)"))
+        self._palette_action.triggered.connect(self.open_command_palette)
+        self._tools_menu.addAction(self._palette_action)
+
+        self._tools_menu.addSeparator()
+        self._tools_menu.addAction(
             get_theme_icon(("preferences-system", "configure", "applications-system")),
             _tr("Preferences... (Ctrl+,)"),
             self.open_preferences_dialog,
         )
-        tools_menu.addAction(
+        self._tools_menu.addAction(
             get_theme_icon(("help-about", "help-about-symbolic", "dialog-information")),
             _tr("About Paquetero..."),
             self.open_about_dialog,
         )
-        self._tools_btn.setMenu(tools_menu)
+        self._columns_menu: QtWidgets.QMenu | None = None
+        self._tools_btn.setMenu(self._tools_menu)
         toolbar.addWidget(self._tools_btn)
 
         toolbar.addSeparator()
@@ -277,22 +293,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._reload_action.setToolTip(_tr("Reload package catalog (F5)"))
         self._reload_action.triggered.connect(lambda: self.reload_catalog(force_refresh=True))
         toolbar.addAction(self._reload_action)
-
-        self._columns_btn = QtWidgets.QToolButton()
-        self._columns_btn.setText(_tr("Columns"))
-        self._columns_btn.setIcon(get_theme_icon(("view-column", "view-list-details", "view-list-symbolic")))
-        self._columns_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
-        self._columns_btn.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        toolbar.addWidget(self._columns_btn)
-
-        self._palette_action = QtGui.QAction(
-            get_theme_icon(("edit-find", "edit-find-symbolic")),
-            _tr("Palette"),
-            self,
-        )
-        self._palette_action.setToolTip(_tr("Command palette (Ctrl+K)"))
-        self._palette_action.triggered.connect(self.open_command_palette)
-        toolbar.addAction(self._palette_action)
 
         self._console_action = QtGui.QAction(
             get_theme_icon(("utilities-terminal", "utilities-terminal-symbolic")),
@@ -324,6 +324,8 @@ class MainWindow(QtWidgets.QMainWindow):
         root_layout = QtWidgets.QVBoxLayout(central)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
+
+        root_layout.addWidget(self._main_toolbar)
 
         self.offline_banner = QtWidgets.QFrame()
         self.offline_banner.setStyleSheet(
@@ -364,7 +366,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self._main_h_splitter.setStretchFactor(1, 1)
         self._main_h_splitter.setSizes([255, 1085])
 
-        self._columns_btn.setMenu(self.package_table.build_columns_menu(self._columns_btn))
+        self._columns_menu = self.package_table.build_columns_menu(self._tools_menu)
+        self._columns_menu.setTitle(_tr("Columns"))
+        self._columns_menu.setIcon(
+            get_theme_icon(("view-column", "view-list-details", "view-list-symbolic"))
+        )
+        self._tools_menu.insertMenu(self._palette_action, self._columns_menu)
 
         self.log_console = LogConsole()
         self.log_console.setVisible(False)
@@ -1052,6 +1059,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if e.status in (PackageStatus.INSTALLED, PackageStatus.UPGRADABLE)
         )
         upgradable = sum(1 for e in self._entries if e.status == PackageStatus.UPGRADABLE)
+        self._upgrade_all_action.setVisible(upgradable > 0)
         if visible == 0 and total > 0:
             self._status_label.setText(
                 _tr(
@@ -1201,11 +1209,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self._install_rpm_action.setIcon(
             get_theme_icon(("application-x-rpm", "package-x-generic", "document-open"))
         )
-        self._comps_action.setIcon(get_theme_icon(("package-x-generic", "applications-other")))
+        self._comps_action.setIcon(
+            get_theme_icon(("view-group", "applications-other", "view-grid-symbolic"))
+        )
         self._repos_action.setIcon(get_theme_icon(("folder-remote", "network-server")))
         self._tools_btn.setIcon(get_theme_icon(("preferences-system", "configure", "emblem-system")))
         self._reload_action.setIcon(get_theme_icon(("view-refresh", "view-refresh-symbolic")))
-        self._columns_btn.setIcon(get_theme_icon(("view-column", "view-list-details", "view-list-symbolic")))
+        if self._columns_menu is not None:
+            self._columns_menu.setIcon(
+                get_theme_icon(("view-column", "view-list-details", "view-list-symbolic"))
+            )
         self._palette_action.setIcon(get_theme_icon(("edit-find", "edit-find-symbolic")))
         self._console_action.setIcon(get_theme_icon(("utilities-terminal", "utilities-terminal-symbolic")))
 
@@ -1216,9 +1229,15 @@ class MainWindow(QtWidgets.QMainWindow):
         app = QtWidgets.QApplication.instance()
         if isinstance(app, QtWidgets.QApplication):
             apply_theme(app, style=self._style_override, theme=normalized)
+            self._main_toolbar.setPalette(app.palette())
+            tb_style = self._main_toolbar.style()
+            if tb_style is not None:
+                tb_style.unpolish(self._main_toolbar)
+                tb_style.polish(self._main_toolbar)
         self._model.invalidate_icon_cache()
         self.sidebar._update_active_markers()
         self._refresh_theme_icons()
+        self._main_toolbar.update()
         if save:
             target = self._resolve_settings()
             if target is not None:
@@ -1273,7 +1292,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if target is None:
             return
         target.setValue("window/geometry", self.saveGeometry())
-        target.setValue("window/state", self.saveState())
+        target.remove("window/state")
         target.setValue("splitters/outer_v", self._outer_v_splitter.saveState())
         target.setValue("splitters/main_h", self._main_h_splitter.saveState())
         target.setValue("splitters/right_v", self._right_v_splitter.saveState())
@@ -1299,9 +1318,6 @@ class MainWindow(QtWidgets.QMainWindow):
         geometry = source.value("window/geometry")
         if isinstance(geometry, QtCore.QByteArray) and not geometry.isEmpty():
             self.restoreGeometry(geometry)
-        state = source.value("window/state")
-        if isinstance(state, QtCore.QByteArray) and not state.isEmpty():
-            self.restoreState(state)
         self._main_toolbar.setVisible(True)
 
         if self._theme_override not in VALID_THEMES:
@@ -1343,7 +1359,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.package_table.setColumnHidden(col, False)
                 else:
                     self.package_table.setColumnHidden(col, col in hidden_set)
-            menu = self._columns_btn.menu()
+            menu = self._columns_menu
             if menu is not None:
                 for col, action in enumerate(menu.actions()):
                     action.blockSignals(True)

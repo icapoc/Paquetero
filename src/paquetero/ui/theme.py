@@ -45,7 +45,7 @@ def ensure_icon_theme_paths() -> None:
         QtGui.QIcon.setThemeSearchPaths(paths)
 
 
-def _read_gsetting(schema: str, key: str) -> str:
+def _read_gsetting(schema: str, key: str, *, lowercase: bool = True) -> str:
     if not shutil.which("gsettings"):
         return ""
     with contextlib.suppress(Exception):
@@ -57,8 +57,129 @@ def _read_gsetting(schema: str, key: str) -> str:
             check=False,
         )
         if res.returncode == 0:
-            return res.stdout.strip().strip("'\"").lower()
+            value = res.stdout.strip().strip("'\"")
+            return value.lower() if lowercase else value
     return ""
+
+
+_PANGO_STYLE_WEIGHT_TOKENS: dict[str, tuple[str, object]] = {
+    "regular": ("weight", QtGui.QFont.Weight.Normal),
+    "normal": ("weight", QtGui.QFont.Weight.Normal),
+    "book": ("weight", QtGui.QFont.Weight.Normal),
+    "thin": ("weight", QtGui.QFont.Weight.Thin),
+    "light": ("weight", QtGui.QFont.Weight.Light),
+    "medium": ("weight", QtGui.QFont.Weight.Medium),
+    "semi-bold": ("weight", QtGui.QFont.Weight.DemiBold),
+    "semibold": ("weight", QtGui.QFont.Weight.DemiBold),
+    "demibold": ("weight", QtGui.QFont.Weight.DemiBold),
+    "bold": ("weight", QtGui.QFont.Weight.Bold),
+    "extrabold": ("weight", QtGui.QFont.Weight.ExtraBold),
+    "extra-bold": ("weight", QtGui.QFont.Weight.ExtraBold),
+    "black": ("weight", QtGui.QFont.Weight.Black),
+    "italic": ("italic", True),
+    "oblique": ("italic", True),
+    "condensed": ("stretch", QtGui.QFont.Stretch.Condensed),
+}
+
+_PROPORTIONAL_FONT_FALLBACKS = (
+    "Adwaita Sans",
+    "Cantarell",
+    "Noto Sans",
+    "DejaVu Sans",
+    "Sans Serif",
+)
+
+
+def _is_explicitly_monospace(family: str) -> bool:
+    lower = family.lower()
+    return any(token in lower for token in ("mono", "code", "console"))
+
+
+def parse_pango_font_description(spec: str) -> QtGui.QFont | None:
+    """Convierte una cadena de fuente Pango/GTK (ej. 'Adwaita Sans 11') en QFont."""
+    cleaned = spec.strip().strip("'\"")
+    if not cleaned:
+        return None
+
+    parts = cleaned.split()
+    size: float | None = None
+    if parts:
+        raw_size = parts[-1].rstrip(",")
+        try:
+            parsed_size = float(raw_size)
+        except ValueError:
+            parsed_size = 0.0
+        else:
+            if parsed_size > 0:
+                size = parsed_size
+                parts.pop()
+
+    if not parts:
+        return None
+
+    weight: QtGui.QFont.Weight | None = None
+    italic = False
+    stretch: QtGui.QFont.Stretch | None = None
+    while len(parts) > 1:
+        token = parts[-1].rstrip(",").lower()
+        mapping = _PANGO_STYLE_WEIGHT_TOKENS.get(token)
+        if mapping is None:
+            break
+        kind, value = mapping
+        if kind == "weight":
+            weight = value  # type: ignore[assignment]
+        elif kind == "italic":
+            italic = bool(value)
+        elif kind == "stretch":
+            stretch = value  # type: ignore[assignment]
+        parts.pop()
+
+    family = " ".join(p.rstrip(",") for p in parts).strip(" ,")
+    if not family:
+        return None
+
+    font = QtGui.QFont(family)
+    if size is not None:
+        font.setPointSizeF(size)
+    if weight is not None:
+        font.setWeight(weight)
+    if italic:
+        font.setItalic(True)
+    if stretch is not None:
+        font.setStretch(stretch)
+    if not _is_explicitly_monospace(family):
+        font.setStyleHint(QtGui.QFont.StyleHint.SansSerif)
+    return font
+
+
+def apply_desktop_font(app: QtWidgets.QApplication, desktop: str) -> None:
+    """Aplica la fuente proporcional del escritorio (GNOME) y evita monoespaciada accidental."""
+    if desktop == "gnome":
+        spec = _read_gsetting("org.gnome.desktop.interface", "font-name", lowercase=False)
+        parsed = parse_pango_font_description(spec)
+        if parsed is not None:
+            family = parsed.family()
+            if _is_explicitly_monospace(family) or not QtGui.QFontInfo(parsed).fixedPitch():
+                app.setFont(parsed)
+                return
+
+    current_font = app.font()
+    if QtGui.QFontInfo(current_font).fixedPitch() and (
+        desktop == "gnome" or not _is_explicitly_monospace(current_font.family())
+    ):
+        available = {f.lower(): f for f in QtGui.QFontDatabase.families()}
+        for candidate in _PROPORTIONAL_FONT_FALLBACKS:
+            matched = available.get(candidate.lower())
+            if matched is None:
+                continue
+            replacement = QtGui.QFont(matched)
+            if current_font.pointSizeF() > 0:
+                replacement.setPointSizeF(current_font.pointSizeF())
+            elif current_font.pixelSize() > 0:
+                replacement.setPixelSize(current_font.pixelSize())
+            replacement.setStyleHint(QtGui.QFont.StyleHint.SansSerif)
+            app.setFont(replacement)
+            return
 
 
 def detect_system_color_scheme(app: QtGui.QGuiApplication | None = None) -> str:
@@ -222,10 +343,25 @@ def build_adwaita_dark_palette() -> QtGui.QPalette:
     return pal
 
 
-def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
+def build_app_stylesheet(
+    *,
+    dark: bool,
+    desktop: str,
+    palette: QtGui.QPalette | None = None,
+) -> str:
     """Hoja de estilo ligera limitada a widgets propios por objectName, respetando el QStyle nativo."""
     accent = "#3584e4" if desktop == "gnome" else "#3daee9"
     accent_hover = "#4a92ea" if dark else "#2974d1"
+    if palette is not None:
+        win_bg = palette.color(QtGui.QPalette.ColorRole.Window).name()
+        win_fg = palette.color(QtGui.QPalette.ColorRole.WindowText).name()
+        alt_bg = palette.color(QtGui.QPalette.ColorRole.AlternateBase).name()
+        placeholder_fg = palette.color(QtGui.QPalette.ColorRole.PlaceholderText).name()
+    else:
+        win_bg = "palette(window)"
+        win_fg = "palette(window-text)"
+        alt_bg = "palette(alternate-base)"
+        placeholder_fg = "palette(placeholder-text)"
     if dark:
         border = "rgba(255, 255, 255, 0.14)"
         subtle_border = "rgba(255, 255, 255, 0.08)"
@@ -239,6 +375,8 @@ def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
 
     return f"""
     QToolBar#MainToolBar {{
+        background-color: {win_bg};
+        color: {win_fg};
         border: none;
         border-bottom: 1px solid {border};
         spacing: 4px;
@@ -250,8 +388,20 @@ def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
         margin: 4px 3px;
     }}
     QToolBar#MainToolBar QToolButton {{
+        background-color: transparent;
+        color: {win_fg};
+        border: 1px solid transparent;
         border-radius: 6px;
         padding: 4px 7px;
+    }}
+    QToolBar#MainToolBar QToolButton:hover {{
+        background-color: {hover_bg};
+        border-color: {subtle_border};
+    }}
+    QToolBar#MainToolBar QToolButton:pressed,
+    QToolBar#MainToolBar QToolButton:checked {{
+        background-color: {badge_bg};
+        border-color: {accent};
     }}
     QPushButton#PrimaryApplyButton {{
         background-color: {accent};
@@ -266,11 +416,11 @@ def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
         border-color: {accent_hover};
     }}
     QWidget#FilterSidebar {{
-        background-color: palette(alternate-base);
+        background-color: {alt_bg};
         border-right: 1px solid {subtle_border};
     }}
     QTreeWidget#SidebarTree {{
-        background-color: palette(alternate-base);
+        background-color: {alt_bg};
         border: none;
         outline: 0;
     }}
@@ -286,17 +436,17 @@ def build_app_stylesheet(*, dark: bool, desktop: str) -> str:
         border: 1px solid {subtle_border};
         border-radius: 10px;
         padding: 3px 10px;
-        color: palette(window-text);
+        color: {win_fg};
     }}
     QLabel#ModeBadge {{
         background-color: {badge_bg};
         border: 1px solid {subtle_border};
         border-radius: 10px;
         padding: 3px 10px;
-        color: palette(placeholder-text);
+        color: {placeholder_fg};
     }}
     QFrame#QueueBar {{
-        background-color: palette(alternate-base);
+        background-color: {alt_bg};
         border: none;
         border-top: 1px solid {border};
     }}
@@ -352,11 +502,14 @@ def apply_theme(
         app.setPalette(palette)
 
     dark = resolved == "dark"
-    if not QtGui.QIcon.themeName():
+    current_icon_theme = QtGui.QIcon.themeName().lower()
+    if not current_icon_theme:
         if desktop == "gnome":
             QtGui.QIcon.setThemeName("Adwaita")
         else:
             QtGui.QIcon.setThemeName("breeze-dark" if dark else "breeze")
+    elif current_icon_theme in ("breeze", "breeze-dark"):
+        QtGui.QIcon.setThemeName("breeze-dark" if dark else "breeze")
 
     active_icon_theme = QtGui.QIcon.themeName().lower()
     if "breeze" in active_icon_theme:
@@ -364,7 +517,10 @@ def apply_theme(
     else:
         QtGui.QIcon.setFallbackThemeName("breeze-dark" if dark else "breeze")
 
-    app.setStyleSheet(build_app_stylesheet(dark=dark, desktop=desktop))
+    apply_desktop_font(app, desktop)
+    app.setStyleSheet(build_app_stylesheet(dark=dark, desktop=desktop, palette=app.palette()))
+    for w in app.topLevelWidgets():
+        w.update()
     return resolved
 
 

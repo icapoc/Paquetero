@@ -272,7 +272,7 @@ class DetailPanel(QtWidgets.QWidget):
         )
         self._desc_view.setHtml(
             f"""
-            <div style="font-family: sans-serif;">
+            <div style="font-family: '{html.escape(self.font().family())}', sans-serif;">
               <p style="font-size: 11pt;"><b>{html.escape(detail.summary or detail.name)}</b></p>
               <p style="line-height: 1.4;">{desc_html}</p>
               <hr style="border: none; border-top: 1px solid rgba(128,128,128,0.3);"/>
@@ -354,7 +354,7 @@ class DetailPanel(QtWidgets.QWidget):
         )
         self._desc_view.setHtml(
             f"""
-            <div style="font-family: sans-serif;">
+            <div style="font-family: '{html.escape(self.font().family())}', sans-serif;">
               <p style="font-size: 11pt;"><b>{html.escape(detail.summary)}</b></p>
               <p style="line-height: 1.4;">{desc_html}</p>
               <hr style="border: none; border-top: 1px solid rgba(128,128,128,0.3);"/>

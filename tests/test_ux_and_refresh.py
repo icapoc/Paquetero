@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6 import QtCore, QtTest, QtWidgets
+from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 
 from paquetero.backend.async_bridge import AsyncQtBridge
 from paquetero.backend.dbus_backend import DbusBackend
@@ -26,7 +28,12 @@ from paquetero.ui.dialogs.offline_dialog import OfflineManagerDialog
 from paquetero.ui.dialogs.progress_dialog import TransactionProgressDialog
 from paquetero.ui.dialogs.transaction_review_dialog import TransactionReviewDialog
 from paquetero.ui.main_window import MainWindow
-from paquetero.ui.theme import build_app_stylesheet, detect_desktop_family
+from paquetero.ui.theme import (
+    apply_desktop_font,
+    build_app_stylesheet,
+    detect_desktop_family,
+    parse_pango_font_description,
+)
 
 
 class ProgressAndBackendRefreshTests(unittest.TestCase):
@@ -131,9 +138,73 @@ class ProgressAndBackendRefreshTests(unittest.TestCase):
         self.assertNotIn("QLineEdit", qss)
         self.assertNotIn("QComboBox", qss)
         self.assertNotIn("QGroupBox", qss)
-        self.assertNotIn("background-color: transparent", qss)
+        self.assertIn("background-color: palette(alternate-base);", qss)
+        self.assertIn("background-color: palette(window);", qss)
+        self.assertIn("color: palette(window-text);", qss)
         self.assertIn("#MainToolBar", qss)
         self.assertIn("#FilterSidebar", qss)
+
+    def test_parse_pango_font_description(self) -> None:
+        f1 = parse_pango_font_description("Adwaita Sans 11")
+        assert f1 is not None
+        self.assertEqual(f1.family(), "Adwaita Sans")
+        self.assertAlmostEqual(f1.pointSizeF(), 11.0)
+        self.assertEqual(f1.weight(), QtGui.QFont.Weight.Normal)
+        self.assertFalse(f1.italic())
+
+        f2 = parse_pango_font_description("Cantarell Bold Italic 10.5")
+        assert f2 is not None
+        self.assertEqual(f2.family(), "Cantarell")
+        self.assertAlmostEqual(f2.pointSizeF(), 10.5)
+        self.assertEqual(f2.weight(), QtGui.QFont.Weight.Bold)
+        self.assertTrue(f2.italic())
+
+        f3 = parse_pango_font_description("Inter Medium 10")
+        assert f3 is not None
+        self.assertEqual(f3.family(), "Inter")
+        self.assertAlmostEqual(f3.pointSizeF(), 10.0)
+        self.assertEqual(f3.weight(), QtGui.QFont.Weight.Medium)
+
+        f4 = parse_pango_font_description("Ubuntu, 11")
+        assert f4 is not None
+        self.assertEqual(f4.family(), "Ubuntu")
+        self.assertAlmostEqual(f4.pointSizeF(), 11.0)
+
+        self.assertIsNone(parse_pango_font_description(""))
+        self.assertIsNone(parse_pango_font_description("   "))
+        self.assertIsNone(parse_pango_font_description("11"))
+
+    def test_apply_desktop_font_gnome(self) -> None:
+        orig_font = self.app.font()
+        try:
+            with patch(
+                "paquetero.ui.theme._read_gsetting",
+                return_value="Adwaita Sans 11",
+            ) as mock_gsetting:
+                apply_desktop_font(self.app, "gnome")
+            mock_gsetting.assert_called_once_with(
+                "org.gnome.desktop.interface",
+                "font-name",
+                lowercase=False,
+            )
+            self.assertEqual(self.app.font().family(), "Adwaita Sans")
+            self.assertAlmostEqual(self.app.font().pointSizeF(), 11.0)
+            self.assertFalse(QtGui.QFontInfo(self.app.font()).fixedPitch())
+        finally:
+            self.app.setFont(orig_font)
+
+    def test_apply_desktop_font_gnome_replaces_adwaita_mono_when_gsettings_empty(self) -> None:
+        orig_font = self.app.font()
+        try:
+            self.app.setFont(QtGui.QFont("Adwaita Mono", 11))
+            with patch(
+                "paquetero.ui.theme._read_gsetting",
+                return_value="",
+            ):
+                apply_desktop_font(self.app, "gnome")
+            self.assertFalse(QtGui.QFontInfo(self.app.font()).fixedPitch())
+        finally:
+            self.app.setFont(orig_font)
 
 
 class MainWindowRefreshAndOfflineUxTests(unittest.TestCase):
@@ -229,12 +300,14 @@ class MainWindowRefreshAndOfflineUxTests(unittest.TestCase):
         self.window.sidebar.select_facet("status", "upgradable")
         initial_upgradable = self.window._model.rowCount()
         self.assertGreater(initial_upgradable, 0)
+        self.assertTrue(self.window._upgrade_all_action.isVisible())
 
         self.window.mark_all_upgrades()
         self._run_apply_accepting_dialogs()
 
         self.assertEqual(self.window.sidebar._status, "upgradable")
         self.assertEqual(self.window._model.rowCount(), 0)
+        self.assertFalse(self.window._upgrade_all_action.isVisible())
 
     def test_offline_transaction_defer_notifies_and_reboot_triggers(self) -> None:
         self.assertTrue(self.window.package_table.select_package_key("htop", "x86_64"))
@@ -269,6 +342,78 @@ class MainWindowRefreshAndOfflineUxTests(unittest.TestCase):
         op_loop.exec()
         self.assertTrue(self.backend._reboot_requested)
         off_dlg.close()
+
+    def test_toolbar_follows_light_and_dark_theme_preference(self) -> None:
+        self.assertEqual(
+            self.window.toolBarArea(self.window._main_toolbar),
+            QtCore.Qt.ToolBarArea.NoToolBarArea,
+        )
+        self.assertIs(self.window._main_toolbar.parentWidget(), self.window.centralWidget())
+
+        self.window.set_theme_preference("light", save=False)
+        light_bg = self.window._main_toolbar.palette().color(QtGui.QPalette.ColorRole.Window)
+        self.assertGreater(light_bg.lightness(), 128)
+        self.assertIn(f"background-color: {light_bg.name()};", self.app.styleSheet())
+
+        self.window.set_theme_preference("dark", save=False)
+        dark_bg = self.window._main_toolbar.palette().color(QtGui.QPalette.ColorRole.Window)
+        self.assertLess(dark_bg.lightness(), 128)
+        self.assertIn(f"background-color: {dark_bg.name()};", self.app.styleSheet())
+
+    def test_toolbar_layout_tools_menu_and_stale_window_state_no_gap(self) -> None:
+        toolbar_actions = self.window._main_toolbar.actions()
+        tools_actions = self.window._tools_menu.actions()
+
+        for action in (
+            self.window._comps_action,
+            self.window._repos_action,
+            self.window._palette_action,
+        ):
+            self.assertIn(action, tools_actions)
+            self.assertNotIn(action, toolbar_actions)
+
+        self.assertIsNotNone(self.window._columns_menu)
+        assert self.window._columns_menu is not None
+        self.assertIn(self.window._columns_menu.menuAction(), tools_actions)
+
+        groups_icon = self.window._comps_action.icon()
+        self.assertFalse(groups_icon.isNull())
+        pm = groups_icon.pixmap(QtCore.QSize(18, 18))
+        img = pm.toImage()
+        corners = [
+            img.pixelColor(0, 0),
+            img.pixelColor(img.width() - 1, 0),
+            img.pixelColor(0, img.height() - 1),
+            img.pixelColor(img.width() - 1, img.height() - 1),
+        ]
+        self.assertEqual(sum(1 for c in corners if c.alpha() > 128 and c.lightness() < 40), 0)
+
+        old_win = QtWidgets.QMainWindow()
+        old_tb = QtWidgets.QToolBar("Main Toolbar", old_win)
+        old_tb.setObjectName("MainToolBar")
+        old_win.addToolBar(old_tb)
+        old_win.setCentralWidget(QtWidgets.QWidget())
+        old_win.resize(1200, 720)
+        old_win.show()
+        self.app.processEvents()
+        stale_state = old_win.saveState()
+        old_win.close()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ini_path = Path(tmpdir) / "stale.ini"
+            settings = QtCore.QSettings(str(ini_path), QtCore.QSettings.Format.IniFormat)
+            settings.setValue("window/state", stale_state)
+            settings.sync()
+
+            self.window.restore_ui_state(settings)
+            self.app.processEvents()
+
+            self.assertEqual(
+                self.window.toolBarArea(self.window._main_toolbar),
+                QtCore.Qt.ToolBarArea.NoToolBarArea,
+            )
+            self.assertEqual(self.window.centralWidget().geometry().y(), 0)
+            self.assertEqual(self.window._main_toolbar.geometry().y(), 0)
 
 
 if __name__ == "__main__":

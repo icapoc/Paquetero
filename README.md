@@ -6,11 +6,11 @@ A modern graphical **RPM** and **Flatpak** package manager for **Fedora**, built
 
 | Light Theme — Unified RPM & Flatpak Catalog | Dark Theme — Permissions & Mixed Queue |
 | :---: | :---: |
-| ![Paquetero Light Theme](docs/screenshots/v020_main_light.png) | ![Paquetero Dark Theme](docs/screenshots/v020_main_dark.png) |
+| ![Paquetero Light Theme](docs/screenshots/v022_main_light.png) | ![Paquetero Dark Theme](docs/screenshots/v022_main_dark.png) |
 
 | Flatpak Remotes Manager |
 | :---: |
-| ![Paquetero Flatpak Remotes](docs/screenshots/v020_flatpak_remotes.png) |
+| ![Paquetero Flatpak Remotes](docs/screenshots/v022_flatpak_remotes.png) |
 
 ## Features
 
@@ -21,12 +21,12 @@ A modern graphical **RPM** and **Flatpak** package manager for **Fedora**, built
 - **Full RPM system management**: comps groups and desktop environments, RPM repositories & COPR, CVE security advisories and errata, transaction history (`undo` / `redo` / dry-run preview), offline updates, unneeded package cleanup (`autoremove`), `versionlock`, install reason (`dnf5 mark`), local `.rpm` installation (with drag-and-drop), and an expandable console showing the equivalent `dnf5` / `flatpak` commands.
 - **Desktop polish & i18n**: native Qt 6 style & palette respect on **GNOME**, **KDE Plasma**, and **COSMIC** with automatic light/dark detection, in-app **Preferences** theme & Flatpak scope switcher (`Ctrl+,`), command palette (`Ctrl+K`), persistent layout/columns via `QSettings`, and full English + Spanish translations via Qt Linguist `.ts`/`.qm` catalogs.
 
-## What's New in v0.2.1
+## What's New in v0.2.2
 
-- **Immediate post-transaction catalog & search refresh**: reopens the `dnf5daemon-server` D-Bus session and clears the detail cache after applying transactions or reloading (`F5`), so newly installed packages in search results and applied upgrades in the *Upgradable* list update right away.
-- **Clearer transaction completion UX**: adds a prominent status banner (success/canceled/error) and highlights the **Done — Close** button in the *Applying Transaction* dialog.
-- **Offline update scheduling, reboot & notifications**: automatically schedules `/system-update` for systemd, GNOME, and KDE Plasma, adds a **Reboot and apply now** option in both the completion and *Offline Updates* dialogs, and sends a desktop notification when deferred to the next reboot.
-- **Native desktop look & dialog layout fixes**: preserves native Qt 6 styles/palettes (`Union`, `Breeze`, `cutecosmictheme`, `qt6ct`) on non-Plasma desktops (GNOME, COSMIC) with scoped QSS, fixes the black vertical scrollbar background on the Filters sidebar, constrains the progress dialog maximum width with elided status text and compact Flatpak batch summaries, and adds developer contact (`icapoc@gmail.com`) in **About Paquetero**.
+- **GNOME & Breeze toolbar theme fix**: moves the main toolbar out of `QMainWindow`'s Breeze `ToolsArea` and resolves explicit theme palette colors so the toolbar, buttons, and icons properly follow GNOME/system light and dark modes as well as in-app **Preferences** toggles.
+- **Native GNOME desktop typography**: reads `org.gnome.desktop.interface font-name` (`Adwaita Sans`) and guards against Qt 6 falling back to monospace (`Adwaita Mono`), matching HTML package descriptions to the active UI font.
+- **Streamlined toolbar & Tools menu**: shows **Upgrade all** only when upgradable packages exist; moves **Groups**, **Repositories**, **Columns** (submenu), and **Command palette** into the **Tools** menu; fixes the black background on the **Groups** icon under Adwaita.
+- **Cleaner window layout**: drops stale `QMainWindow` `window/state` restoration to eliminate the empty vertical gap between the titlebar and toolbar.
 
 ## Running from source
 
@@ -69,10 +69,10 @@ Build a source & binary RPM locally:
 
 ```bash
 mkdir -p ~/rpmbuild/{SOURCES,SRPMS,RPMS}
-tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/paquetero-0.2.1.tar.gz \
-  --transform 's,^paquetero,paquetero-0.2.1,' -C .. paquetero
+tar --exclude-vcs --exclude=__pycache__ --exclude=dist -czf ~/rpmbuild/SOURCES/paquetero-0.2.2.tar.gz \
+  --transform 's,^paquetero,paquetero-0.2.2,' -C .. paquetero
 rpmbuild -ba paquetero.spec
-rpmlint ~/rpmbuild/RPMS/noarch/paquetero-0.2.1-*.noarch.rpm
+rpmlint ~/rpmbuild/RPMS/noarch/paquetero-0.2.2-*.noarch.rpm
 ```
 
 Install from Fedora COPR (once published from `https://github.com/icapoc/paquetero`):
@@ -86,7 +86,7 @@ Publish to Fedora COPR:
 
 ```bash
 copr-cli create paquetero --chroot fedora-45-x86_64 --chroot fedora-rawhide-x86_64
-copr-cli build paquetero ~/rpmbuild/SRPMS/paquetero-0.2.1-*.src.rpm
+copr-cli build paquetero ~/rpmbuild/SRPMS/paquetero-0.2.2-*.src.rpm
 ```
 
 ## License

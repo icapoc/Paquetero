@@ -1,4 +1,4 @@
-"""Capture English v0.2.0 screenshots (light unified view, dark permissions/mixed queue, Flatpak remotes)."""
+"""Capture English v0.2.2 screenshots (light unified view, dark permissions/mixed queue, Flatpak remotes)."""
 
 from __future__ import annotations
 
@@ -202,6 +202,7 @@ def _make_window(app: QtWidgets.QApplication, theme_name: str):
         repo_service=repo_svc,
         system_service=sys_svc,
         mode_label=f"Mock · Fedora 45 (v{__version__})",
+        persist_settings=False,
     )
     win.resize(1380, 860)
     win.show()
@@ -219,13 +220,13 @@ def main() -> int:
     win_light, repo_svc, cache_l, bridge_l = _make_window(app, "light")
     win_light.package_table.select_package_key("org.blender.Blender", "x86_64")
     _pump(app, 200)
-    _save_shot(win_light, "v020_main_light.png")
+    _save_shot(win_light, "v022_main_light.png")
 
     # 2. Flatpak Remotes tab in Repositories dialog
     dlg = RepoManagerDialog(repo_svc, win_light, initial_tab=2)
     dlg.show()
     _pump(app, 220)
-    _save_shot(dlg, "v020_flatpak_remotes.png")
+    _save_shot(dlg, "v022_flatpak_remotes.png")
     dlg.close()
 
     win_light.close()
@@ -246,7 +247,7 @@ def main() -> int:
 
     win_dark.set_console_visible(True)
     _pump(app, 200)
-    _save_shot(win_dark, "v020_main_dark.png")
+    _save_shot(win_dark, "v022_main_dark.png")
 
     win_dark.close()
     cache_d.close()
